@@ -1,0 +1,315 @@
+const path = require('path');
+const http = require('http');
+const express = require('express');
+const { Server } = require('socket.io');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  maxHttpBufferSize: 16 * 1024, // 16 KB max packet — text-only lightweight limit
+  pingInterval: 20000,
+  pingTimeout: 20000,
+  cors: { origin: false }
+});
+
+// Basic security headers
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/robots.txt', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`);
+});
+
+app.get('/sitemap.xml', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const today = new Date().toISOString().split('T')[0];
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${baseUrl}/</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>`);
+});
+
+app.get('/health', (_req, res) => {
+  res.json({
+    ok: true,
+    online: io.engine.clientsCount,
+    waiting: waitingQueue.length,
+    rooms: activePairs.size
+  });
+});
+
+// ============================================================
+// IN-MEMORY MATCHMAKING STATE (100% Traceless — No Database)
+// ============================================================
+const waitingQueue = [];      // array of socket ids
+const activePairs = new Map(); // socketId -> { roomId, partnerId }
+const recentSkips = new Map(); // socketId -> Set of recently skipped partnerIds
+const lastMessageTime = new Map(); // socketId -> timestamp (anti-spam)
+const blockedIds = new Map();  // socketId -> Set of blocked partnerIds
+const reportedCounts = new Map(); // ip -> count (lightweight moderation)
+
+// Convert Bengali digits (০-৯) & full-width digits to ASCII digits (0-9)
+const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+function normalizeDigits(str) {
+  let out = '';
+  for (const ch of str) {
+    const idx = BN_DIGITS.indexOf(ch);
+    if (idx !== -1) {
+      out += String(idx);
+    } else if (ch >= '\uFF10' && ch <= '\uFF19') {
+      out += String(ch.charCodeAt(0) - 0xFF10);
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+// Strict server-side anti-number / anti-link / anti-contact filter
+function checkMessageSafety(rawText) {
+  if (typeof rawText !== 'string') return { ok: false, reason: 'invalid' };
+  const text = rawText.trim();
+  if (!text) return { ok: false, reason: 'empty' };
+  if (text.length > 500) return { ok: false, reason: 'too_long' };
+
+  const normalized = normalizeDigits(text);
+
+  // 1. Block ANY phone/contact number tricks (even spaced, dashed, dotted, bracketed)
+  // Extract all digits — if 5 or more digits appear in the message, block it!
+  const digitsOnly = normalized.replace(/[^0-9]/g, '');
+  if (digitsOnly.length >= 5) {
+    return { ok: false, reason: 'no_numbers' };
+  }
+
+  // Block Bangladesh mobile prefixes even partially written with separators
+  if (/(\+?88\s*0?1|0\s*1\s*[3-9])/.test(normalized.replace(/[\s\-_.()]+/g, ''))) {
+    return { ok: false, reason: 'no_numbers' };
+  }
+
+  // 2. Block URLs, links, domains, emails, social handles
+  const lower = text.toLowerCase();
+  if (/(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|bd|me|io|xyz|info|ly|gg|co|in|app|live)\b)/i.test(lower)) {
+    return { ok: false, reason: 'no_links' };
+  }
+  if (/\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i.test(lower)) {
+    return { ok: false, reason: 'no_links' };
+  }
+  if (/(^|\s)@[a-z0-9_.]{3,}/i.test(lower)) {
+    return { ok: false, reason: 'no_links' };
+  }
+
+  // 3. Block common contact-app keywords combined with sharing intent
+  if (/\b(whatsapp|telegram|imo|viber|snapchat|fb\.com|wa\.me|t\.me|instagram\.com|messenger)\b/i.test(lower)) {
+    return { ok: false, reason: 'no_links' };
+  }
+
+  // 4. Block number-words used to bypass digit checks (e.g. "zero one seven...")
+  const numberWords = lower.match(/\b(zero|one|two|three|four|five|six|seven|eight|nine|oh|শূন্য|এক|দুই|তিন|চার|পাঁচ|ছয়|ছয়|সাত|আট|নয়|নয়)\b/g);
+  if (numberWords && numberWords.length >= 4) {
+    return { ok: false, reason: 'no_numbers' };
+  }
+
+  return { ok: true, text };
+}
+
+function getClientIp(socket) {
+  const fwd = socket.handshake.headers['x-forwarded-for'];
+  if (typeof fwd === 'string') return fwd.split(',')[0].trim();
+  return socket.handshake.address || 'unknown';
+}
+
+function removeFromQueue(socketId) {
+  const idx = waitingQueue.indexOf(socketId);
+  if (idx !== -1) waitingQueue.splice(idx, 1);
+}
+
+function broadcastOnlineCount() {
+  io.emit('online_count', io.engine.clientsCount);
+}
+
+function leaveCurrentPair(socket, notifyReason = 'partner_left') {
+  const pair = activePairs.get(socket.id);
+  if (!pair) return;
+
+  const { roomId, partnerId } = pair;
+  activePairs.delete(socket.id);
+  activePairs.delete(partnerId);
+
+  socket.leave(roomId);
+  const partnerSocket = io.sockets.sockets.get(partnerId);
+  if (partnerSocket) {
+    partnerSocket.leave(roomId);
+    partnerSocket.emit('partner_disconnected', { reason: notifyReason });
+  }
+}
+
+function tryMatch(socket) {
+  // Already in a pair? Skip safely first.
+  if (activePairs.has(socket.id)) return;
+  removeFromQueue(socket.id);
+
+  const mySkipped = recentSkips.get(socket.id) || new Set();
+  const myBlocked = blockedIds.get(socket.id) || new Set();
+
+  // Look for a compatible waiting stranger
+  let matchIdx = -1;
+  for (let i = 0; i < waitingQueue.length; i++) {
+    const candidateId = waitingQueue[i];
+    if (candidateId === socket.id) continue;
+    const candidate = io.sockets.sockets.get(candidateId);
+    if (!candidate || activePairs.has(candidateId)) {
+      waitingQueue.splice(i, 1);
+      i--;
+      continue;
+    }
+    const candSkipped = recentSkips.get(candidateId) || new Set();
+    const candBlocked = blockedIds.get(candidateId) || new Set();
+    if (myBlocked.has(candidateId) || candBlocked.has(socket.id)) continue;
+    // Prefer not immediately re-matching someone just skipped
+    if ((mySkipped.has(candidateId) || candSkipped.has(socket.id)) && waitingQueue.length > 1) {
+      continue;
+    }
+    matchIdx = i;
+    break;
+  }
+
+  if (matchIdx === -1) {
+    waitingQueue.push(socket.id);
+    socket.emit('waiting');
+    return;
+  }
+
+  const partnerId = waitingQueue.splice(matchIdx, 1)[0];
+  const partner = io.sockets.sockets.get(partnerId);
+  if (!partner) {
+    waitingQueue.push(socket.id);
+    socket.emit('waiting');
+    return;
+  }
+
+  const roomId = `r_${socket.id.slice(0, 6)}_${partnerId.slice(0, 6)}_${Date.now()}`;
+  socket.join(roomId);
+  partner.join(roomId);
+
+  activePairs.set(socket.id, { roomId, partnerId });
+  activePairs.set(partnerId, { roomId, partnerId: socket.id });
+
+  socket.emit('matched');
+  partner.emit('matched');
+}
+
+function markRecentSkip(aId, bId) {
+  if (!recentSkips.has(aId)) recentSkips.set(aId, new Set());
+  const set = recentSkips.get(aId);
+  set.add(bId);
+  if (set.size > 3) {
+    const first = set.values().next().value;
+    set.delete(first);
+  }
+}
+
+io.on('connection', (socket) => {
+  broadcastOnlineCount();
+
+  socket.on('find_stranger', () => {
+    const ip = getClientIp(socket);
+    if ((reportedCounts.get(ip) || 0) >= 6) {
+      socket.emit('blocked_notice', { reason: 'temp_ban' });
+      return;
+    }
+    leaveCurrentPair(socket, 'partner_left');
+    tryMatch(socket);
+  });
+
+  socket.on('skip_stranger', () => {
+    const pair = activePairs.get(socket.id);
+    if (pair) {
+      markRecentSkip(socket.id, pair.partnerId);
+      leaveCurrentPair(socket, 'partner_skipped');
+    }
+    tryMatch(socket);
+  });
+
+  socket.on('stop_chat', () => {
+    removeFromQueue(socket.id);
+    leaveCurrentPair(socket, 'partner_left');
+    socket.emit('stopped');
+  });
+
+  socket.on('typing', (isTyping) => {
+    const pair = activePairs.get(socket.id);
+    if (!pair) return;
+    const partner = io.sockets.sockets.get(pair.partnerId);
+    if (partner) partner.emit('partner_typing', Boolean(isTyping));
+  });
+
+  socket.on('send_message', (payload) => {
+    const pair = activePairs.get(socket.id);
+    if (!pair) return;
+
+    // Rate limit: max ~1 msg per 250ms
+    const now = Date.now();
+    const prev = lastMessageTime.get(socket.id) || 0;
+    if (now - prev < 250) {
+      socket.emit('message_blocked', { reason: 'too_fast' });
+      return;
+    }
+
+    const check = checkMessageSafety(payload && payload.text);
+    if (!check.ok) {
+      socket.emit('message_blocked', { reason: check.reason });
+      return;
+    }
+
+    lastMessageTime.set(socket.id, now);
+    const msgObj = { text: check.text, ts: now };
+
+    // Deliver immediately to partner & echo confirmation to sender (never stored!)
+    socket.emit('message_sent', msgObj);
+    const partner = io.sockets.sockets.get(pair.partnerId);
+    if (partner) {
+      partner.emit('message_received', msgObj);
+    }
+  });
+
+  socket.on('report_partner', () => {
+    const pair = activePairs.get(socket.id);
+    if (!pair) return;
+    const partner = io.sockets.sockets.get(pair.partnerId);
+    if (partner) {
+      const pip = getClientIp(partner);
+      reportedCounts.set(pip, (reportedCounts.get(pip) || 0) + 1);
+    }
+    if (!blockedIds.has(socket.id)) blockedIds.set(socket.id, new Set());
+    blockedIds.get(socket.id).add(pair.partnerId);
+    leaveCurrentPair(socket, 'partner_left');
+    socket.emit('report_confirmed');
+  });
+
+  socket.on('disconnect', () => {
+    removeFromQueue(socket.id);
+    leaveCurrentPair(socket, 'partner_left');
+    recentSkips.delete(socket.id);
+    lastMessageTime.delete(socket.id);
+    blockedIds.delete(socket.id);
+    broadcastOnlineCount();
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+  console.log(`Presidency Blindmatch running at http://localhost:${PORT}`);
+});
