@@ -56,6 +56,7 @@ app.get('/health', (_req, res) => {
 // ============================================================
 const waitingQueue = [];      // array of socket ids
 const activePairs = new Map(); // socketId -> { roomId, partnerId }
+const userMeta = new Map();    // socketId -> { gender: 'male' | 'female', ageVerified: true }
 const recentSkips = new Map(); // socketId -> Set of recently skipped partnerIds
 const lastMessageTime = new Map(); // socketId -> timestamp (anti-spam)
 const blockedIds = new Map();  // socketId -> Set of blocked partnerIds
@@ -224,17 +225,28 @@ function markRecentSkip(aId, bId) {
 io.on('connection', (socket) => {
   broadcastOnlineCount();
 
-  socket.on('find_stranger', () => {
+  socket.on('find_stranger', (payload = {}) => {
     const ip = getClientIp(socket);
     if ((reportedCounts.get(ip) || 0) >= 6) {
       socket.emit('blocked_notice', { reason: 'temp_ban' });
       return;
     }
+    const gender = payload && payload.gender;
+    const ageVerified = Boolean(payload && payload.ageVerified);
+    if (!ageVerified || (gender !== 'male' && gender !== 'female')) {
+      socket.emit('entry_required');
+      return;
+    }
+    userMeta.set(socket.id, { gender, ageVerified: true });
     leaveCurrentPair(socket, 'partner_left');
     tryMatch(socket);
   });
 
   socket.on('skip_stranger', () => {
+    if (!userMeta.has(socket.id)) {
+      socket.emit('entry_required');
+      return;
+    }
     const pair = activePairs.get(socket.id);
     if (pair) {
       markRecentSkip(socket.id, pair.partnerId);
@@ -302,6 +314,7 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     removeFromQueue(socket.id);
     leaveCurrentPair(socket, 'partner_left');
+    userMeta.delete(socket.id);
     recentSkips.delete(socket.id);
     lastMessageTime.delete(socket.id);
     blockedIds.delete(socket.id);
