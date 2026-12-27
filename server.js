@@ -45,7 +45,7 @@ app.get('/sitemap.xml', (req, res) => {
 app.get('/health', (_req, res) => {
   res.json({
     ok: true,
-    online: io.engine.clientsCount,
+    online: getActiveOnlineCount(),
     waiting: waitingQueue.length,
     rooms: activePairs.size
   });
@@ -59,6 +59,7 @@ const activePairs = new Map(); // socketId -> { roomId, partnerId }
 const userMeta = new Map();    // socketId -> { gender: 'male' | 'female', ageVerified: true }
 const socketToUid = new Map(); // socketId -> persistent anonymous userId
 const uidToSockets = new Map(); // userId -> Set<socketId>
+const socketVisible = new Map(); // socketId -> boolean (true only when tab is actively visible)
 const roomStats = new Map();   // roomId -> { msgCount, unlocked, saveRequests: Set<socketId> }
 const userWatchers = new Map(); // targetUid -> Set<watcherUid> (who saved targetUid)
 const recentSkips = new Map(); // socketId -> Set of recently skipped partnerIds
@@ -141,8 +142,25 @@ function removeFromQueue(socketId) {
   if (idx !== -1) waitingQueue.splice(idx, 1);
 }
 
+function getActiveOnlineCount() {
+  let count = 0;
+  for (const [sid, isVis] of socketVisible.entries()) {
+    if (isVis && io.sockets.sockets.has(sid)) count += 1;
+  }
+  return count;
+}
+
+function isUidVisiblyOnline(uid) {
+  const sids = uidToSockets.get(uid);
+  if (!sids) return false;
+  for (const sid of sids) {
+    if (socketVisible.get(sid) === true && io.sockets.sockets.has(sid)) return true;
+  }
+  return false;
+}
+
 function broadcastOnlineCount() {
-  io.emit('online_count', io.engine.clientsCount);
+  io.emit('online_count', getActiveOnlineCount());
 }
 
 function leaveCurrentPair(socket, notifyReason = 'partner_left') {
@@ -274,7 +292,7 @@ function emitContactsStatus(socket, ids) {
   if (!Array.isArray(ids)) return;
   const onlineIds = [];
   for (const id of ids.slice(0, 100)) {
-    if (typeof id === 'string' && uidToSockets.has(id) && uidToSockets.get(id).size > 0) {
+    if (typeof id === 'string' && isUidVisiblyOnline(id)) {
       onlineIds.push(id);
     }
   }
@@ -296,13 +314,31 @@ io.on('connection', (socket) => {
   const uid = (typeof authUid === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(authUid))
     ? authUid
     : `u_${socket.id}`;
+  const initVisible = !(socket.handshake && socket.handshake.auth && socket.handshake.auth.visible === false);
   socketToUid.set(socket.id, uid);
-  const wasOffline = !uidToSockets.has(uid) || uidToSockets.get(uid).size === 0;
+  const wasVisiblyOnline = isUidVisiblyOnline(uid);
+  socketVisible.set(socket.id, initVisible);
   if (!uidToSockets.has(uid)) uidToSockets.set(uid, new Set());
   uidToSockets.get(uid).add(socket.id);
-  if (wasOffline) notifyWatchersOnline(uid);
+  if (!wasVisiblyOnline && isUidVisiblyOnline(uid)) notifyWatchersOnline(uid);
 
   broadcastOnlineCount();
+
+  socket.on('presence_state', (payload) => {
+    const myUid = socketToUid.get(socket.id);
+    if (!myUid) return;
+    const prevOnline = isUidVisiblyOnline(myUid);
+    const nextVis = Boolean(payload && payload.visible);
+    if (socketVisible.get(socket.id) === nextVis) return;
+    socketVisible.set(socket.id, nextVis);
+    broadcastOnlineCount();
+    const nowOnline = isUidVisiblyOnline(myUid);
+    if (!prevOnline && nowOnline) {
+      notifyWatchersOnline(myUid);
+    } else if (prevOnline && !nowOnline) {
+      notifyWatchersOffline(myUid);
+    }
+  });
 
   socket.on('sync_contacts', (ids) => {
     const myUid = socketToUid.get(socket.id);
@@ -456,10 +492,12 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     const myUid = socketToUid.get(socket.id);
+    const prevOnline = myUid ? isUidVisiblyOnline(myUid) : false;
     removeFromQueue(socket.id);
     leaveCurrentPair(socket, 'partner_left');
     userMeta.delete(socket.id);
     socketToUid.delete(socket.id);
+    socketVisible.delete(socket.id);
     recentSkips.delete(socket.id);
     lastMessageTime.delete(socket.id);
     blockedIds.delete(socket.id);
@@ -468,6 +506,8 @@ io.on('connection', (socket) => {
       set.delete(socket.id);
       if (set.size === 0) {
         uidToSockets.delete(myUid);
+      }
+      if (prevOnline && !isUidVisiblyOnline(myUid)) {
         notifyWatchersOffline(myUid);
       }
     }
