@@ -139,6 +139,13 @@
           <span class="online-label" data-i18n="online">online</span>
         </div>
 
+        <button id="contactsToggle" class="icon-btn contacts-btn" type="button" aria-label="Saved Contacts" title="Saved Contacts">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span id="contactsOnlineDot" class="contacts-online-dot hidden"></span>
+        </button>
+
         <button id="soundToggle" class="icon-btn" type="button" aria-label="Toggle sound" title="Sound">
           <svg id="soundOnIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -265,6 +272,15 @@
         <span class="dots"><i></i><i></i><i></i></span>
       </div>
 
+      <!-- 10-Message Save Contact / Conversation Banner -->
+      <div id="saveBanner" class="save-banner hidden" role="status">
+        <span id="saveBannerText" data-i18n="saveUnlockText">10 messages reached! Want to save this contact?</span>
+        <div class="save-banner-actions">
+          <button id="saveChatTxtBtn" class="subtle-btn" type="button" data-i18n="saveChatBtn">Save Chat</button>
+          <button id="saveContactBtn" class="save-accent-btn" type="button" data-i18n="saveContactBtn">Save Contact</button>
+        </div>
+      </div>
+
       <!-- Warning Toast -->
       <div id="warningToast" class="warning-toast hidden" role="alert"></div>
 
@@ -288,6 +304,22 @@
       </form>
     </section>
   </div>
+
+  <!-- Saved Contacts Modal -->
+  <div id="contactsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box contacts-modal-box">
+      <div class="contacts-modal-head">
+        <h3 data-i18n="savedContactsTitle">Saved Contacts</h3>
+        <button id="closeContactsBtn" class="subtle-btn" type="button" data-i18n="close">Close</button>
+      </div>
+      <p class="contacts-sub" data-i18n="savedContactsSub">Get alerted on your device whenever a saved stranger comes back online.</p>
+      <button id="enableNotifBtn" class="notif-btn" type="button" data-i18n="enableNotif">🔔 Enable Mobile Notifications</button>
+      <div id="contactsList" class="contacts-list"></div>
+    </div>
+  </div>
+
+  <!-- Live Online Alert Toast (visible anywhere in the app) -->
+  <div id="onlineAlertToast" class="online-alert-toast hidden" role="alert"></div>
 
   <!-- Report Confirmation Modal -->
   <div id="reportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">

@@ -1,5 +1,11 @@
 (() => {
-  const socket = io();
+  // Persistent anonymous browser ID for saved contacts & online alerts (no login needed!)
+  let myUserId = localStorage.getItem('pbm_uid');
+  if (!myUserId || !/^[a-zA-Z0-9_-]{8,64}$/.test(myUserId)) {
+    myUserId = 'u_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    localStorage.setItem('pbm_uid', myUserId);
+  }
+  const socket = io({ auth: { userId: myUserId } });
 
   // i18n Dictionary (EN + বাংলা)
   const I18N = {
@@ -52,6 +58,25 @@
       warnTooFast: 'Slow down a little.',
       warnTooLong: 'Message is too long (max 500 characters).',
       warnTempBan: 'Access temporarily paused due to multiple reports.',
+      saveUnlockText: '10 messages reached! Save this contact or chat?',
+      saveContactBtn: 'Save Contact',
+      saveChatBtn: 'Save Chat',
+      savePendingBtn: 'Waiting...',
+      saveAcceptBtn: 'Save Back',
+      saveRequestReceived: 'Stranger wants to save this contact!',
+      saveRequestSent: 'Request sent! Waiting for stranger to accept...',
+      sysContactSaved: 'Contact saved! You will get alerted when they come online.',
+      savedContactsTitle: 'Saved Contacts',
+      savedContactsSub: 'Get alerted on your device whenever a saved stranger comes back online.',
+      savedContactsEmpty: 'No saved contacts yet. Chat 10+ messages to unlock saving!',
+      enableNotif: '🔔 Enable Mobile Notifications',
+      notifEnabled: '✅ Mobile Notifications Enabled',
+      notifBlocked: 'Notifications blocked in browser settings',
+      contactOnlineNow: 'is online now!',
+      onlineNowLabel: 'Online now',
+      offlineLabel: 'Offline',
+      remove: 'Remove',
+      close: 'Close',
       langBtn: 'বাংলা'
     },
     bn: {
@@ -103,6 +128,25 @@
       warnTooFast: 'একটু ধীরে মেসেজ পাঠান।',
       warnTooLong: 'মেসেজটি অনেক বড় (সর্বোচ্চ ৫০০ অক্ষর)।',
       warnTempBan: 'একাধিক রিপোর্টের কারণে সাময়িকভাবে প্রবেশ বন্ধ করা হয়েছে।',
+      saveUnlockText: '১০টি মেসেজ হয়েছে! কন্ট্যাক্ট বা চ্যাট সেভ করবে?',
+      saveContactBtn: 'কন্ট্যাক্ট সেভ',
+      saveChatBtn: 'চ্যাট সেভ',
+      savePendingBtn: 'অপেক্ষা...',
+      saveAcceptBtn: 'তুমিও সেভ করো',
+      saveRequestReceived: 'স্ট্রেঞ্জার তোমার কন্ট্যাক্ট সেভ করতে চায়!',
+      saveRequestSent: 'রিকোয়েস্ট পাঠানো হয়েছে! অপরজনের সম্মতির অপেক্ষা...',
+      sysContactSaved: 'কন্ট্যাক্ট সেভ হয়েছে! সে আবার অনলাইনে এলে নোটিফিকেশন পাবে।',
+      savedContactsTitle: 'সেভ করা কন্ট্যাক্ট',
+      savedContactsSub: 'সেভ করা কেউ আবার অনলাইনে এলে তোমার ডিভাইসে নোটিফিকেশন যাবে।',
+      savedContactsEmpty: 'এখনো কোনো কন্ট্যাক্ট সেভ নেই। ১০টি মেসেজ হলেই সেভ অপশন আসবে!',
+      enableNotif: '🔔 মোবাইল নোটিফিকেশন চালু করো',
+      notifEnabled: '✅ মোবাইল নোটিফিকেশন চালু আছে',
+      notifBlocked: 'ব্রাউজার সেটিংস থেকে নোটিফিকেশন ব্লক করা',
+      contactOnlineNow: 'এখন অনলাইনে এসেছে!',
+      onlineNowLabel: 'অনলাইনে আছে',
+      offlineLabel: 'অফলাইন',
+      remove: 'মুছে ফেলো',
+      close: 'বন্ধ',
       langBtn: 'EN'
     }
   };
@@ -166,6 +210,157 @@
   const reportModal = document.getElementById('reportModal');
   const cancelReport = document.getElementById('cancelReport');
   const confirmReport = document.getElementById('confirmReport');
+  const contactsToggle = document.getElementById('contactsToggle');
+  const contactsOnlineDot = document.getElementById('contactsOnlineDot');
+  const contactsModal = document.getElementById('contactsModal');
+  const closeContactsBtn = document.getElementById('closeContactsBtn');
+  const enableNotifBtn = document.getElementById('enableNotifBtn');
+  const contactsList = document.getElementById('contactsList');
+  const saveBanner = document.getElementById('saveBanner');
+  const saveBannerText = document.getElementById('saveBannerText');
+  const saveContactBtn = document.getElementById('saveContactBtn');
+  const saveChatTxtBtn = document.getElementById('saveChatTxtBtn');
+  const onlineAlertToast = document.getElementById('onlineAlertToast');
+
+  let sessionTranscript = [];
+  let onlineContactIds = new Set();
+  let alertToastTimer = null;
+
+  function loadSavedContacts() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('pbm_saved_contacts') || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function storeSavedContacts(list) {
+    localStorage.setItem('pbm_saved_contacts', JSON.stringify(list));
+  }
+
+  function syncContactsToServer() {
+    const ids = loadSavedContacts().map(c => c.userId);
+    if (ids.length > 0) socket.emit('sync_contacts', ids);
+  }
+
+  function updateContactsDot() {
+    const list = loadSavedContacts();
+    const anyOnline = list.some(c => onlineContactIds.has(c.userId));
+    if (contactsOnlineDot) contactsOnlineDot.classList.toggle('hidden', !anyOnline);
+  }
+
+  function updateNotifButton() {
+    if (!enableNotifBtn) return;
+    if (!('Notification' in window)) {
+      enableNotifBtn.classList.add('hidden');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      enableNotifBtn.textContent = t('notifEnabled');
+      enableNotifBtn.classList.add('granted');
+      enableNotifBtn.disabled = true;
+    } else if (Notification.permission === 'denied') {
+      enableNotifBtn.textContent = t('notifBlocked');
+      enableNotifBtn.classList.remove('granted');
+      enableNotifBtn.disabled = true;
+    } else {
+      enableNotifBtn.textContent = t('enableNotif');
+      enableNotifBtn.classList.remove('granted');
+      enableNotifBtn.disabled = false;
+    }
+  }
+
+  function showOnlineAlert(label) {
+    const msg = `🟢 ${label} ${t('contactOnlineNow')}`;
+    if (onlineAlertToast) {
+      onlineAlertToast.textContent = msg;
+      onlineAlertToast.classList.remove('hidden');
+      clearTimeout(alertToastTimer);
+      alertToastTimer = setTimeout(() => onlineAlertToast.classList.add('hidden'), 5000);
+    }
+    playChime(780, 0.18);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification('Presidency Blindmatch', { body: msg });
+      } catch (_) {}
+    }
+  }
+
+  function renderSavedContacts() {
+    if (!contactsList) return;
+    updateNotifButton();
+    const list = loadSavedContacts();
+    contactsList.innerHTML = '';
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'contacts-empty';
+      empty.textContent = t('savedContactsEmpty');
+      contactsList.appendChild(empty);
+      return;
+    }
+    list.forEach((c) => {
+      const isOnline = onlineContactIds.has(c.userId);
+      const row = document.createElement('div');
+      row.className = 'contact-row';
+
+      const info = document.createElement('div');
+      info.className = 'contact-info';
+      const icon = document.createElement('span');
+      icon.textContent = c.gender === 'female' ? '👧' : c.gender === 'male' ? '👦' : '🧑';
+
+      const meta = document.createElement('div');
+      const name = document.createElement('div');
+      name.className = 'contact-name';
+      name.textContent = c.name;
+      const st = document.createElement('div');
+      st.className = 'contact-state' + (isOnline ? ' online' : '');
+      st.textContent = isOnline ? `● ${t('onlineNowLabel')}` : `○ ${t('offlineLabel')}`;
+      meta.appendChild(name);
+      meta.appendChild(st);
+      info.appendChild(icon);
+      info.appendChild(meta);
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'subtle-btn danger';
+      rmBtn.textContent = t('remove');
+      rmBtn.addEventListener('click', () => {
+        const next = loadSavedContacts().filter(x => x.userId !== c.userId);
+        storeSavedContacts(next);
+        onlineContactIds.delete(c.userId);
+        socket.emit('remove_saved_contact', c.userId);
+        updateContactsDot();
+        renderSavedContacts();
+      });
+
+      row.appendChild(info);
+      row.appendChild(rmBtn);
+      contactsList.appendChild(row);
+    });
+  }
+
+  function resetSaveBanner() {
+    if (!saveBanner) return;
+    saveBanner.classList.add('hidden');
+    saveBannerText.textContent = t('saveUnlockText');
+    saveContactBtn.textContent = t('saveContactBtn');
+    saveContactBtn.disabled = false;
+  }
+
+  function downloadTranscript() {
+    if (sessionTranscript.length === 0) return;
+    const lines = sessionTranscript.map(m => `[${formatTime(m.ts)}] ${m.who === 'me' ? 'You' : 'Stranger'}: ${m.text}`);
+    const blob = new Blob([`Presidency Blindmatch Chat\n---\n${lines.join('\n')}\n`], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blindmatch-chat-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   function t(key) {
     return I18N[lang][key] || I18N.en[key] || key;
@@ -302,6 +497,8 @@
 
   function clearConversation() {
     messagesEl.innerHTML = '';
+    sessionTranscript = [];
+    resetSaveBanner();
     typingIndicator.classList.add('hidden');
     warningToast.classList.add('hidden');
   }
@@ -408,6 +605,39 @@
     socket.emit('report_partner');
   });
 
+  if (contactsToggle) {
+    contactsToggle.addEventListener('click', () => {
+      syncContactsToServer();
+      renderSavedContacts();
+      contactsModal.classList.remove('hidden');
+    });
+  }
+  if (closeContactsBtn) {
+    closeContactsBtn.addEventListener('click', () => contactsModal.classList.add('hidden'));
+  }
+  if (enableNotifBtn) {
+    enableNotifBtn.addEventListener('click', async () => {
+      if (!('Notification' in window)) return;
+      try {
+        await Notification.requestPermission();
+      } catch (_) {}
+      updateNotifButton();
+    });
+  }
+  if (saveContactBtn) {
+    saveContactBtn.addEventListener('click', () => {
+      saveContactBtn.disabled = true;
+      saveContactBtn.textContent = t('savePendingBtn');
+      socket.emit('request_save_contact');
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().then(() => updateNotifButton()).catch(() => {});
+      }
+    });
+  }
+  if (saveChatTxtBtn) {
+    saveChatTxtBtn.addEventListener('click', downloadTranscript);
+  }
+
   // Typing indicator emitter
   msgInput.addEventListener('input', () => {
     if (state !== 'connected') return;
@@ -460,13 +690,90 @@
   });
 
   socket.on('message_sent', (msg) => {
+    sessionTranscript.push({ who: 'me', text: msg.text, ts: msg.ts });
     addChatBubble('me', msg.text, msg.ts);
   });
 
   socket.on('message_received', (msg) => {
     typingIndicator.classList.add('hidden');
+    sessionTranscript.push({ who: 'them', text: msg.text, ts: msg.ts });
     addChatBubble('them', msg.text, msg.ts);
     playChime(520, 0.1);
+  });
+
+  socket.on('save_unlocked', () => {
+    if (state !== 'connected' || !saveBanner) return;
+    resetSaveBanner();
+    saveBanner.classList.remove('hidden');
+    playChime(680, 0.12);
+  });
+
+  socket.on('save_request_sent', () => {
+    if (!saveBanner) return;
+    saveBanner.classList.remove('hidden');
+    saveBannerText.textContent = t('saveRequestSent');
+    saveContactBtn.disabled = true;
+    saveContactBtn.textContent = t('savePendingBtn');
+  });
+
+  socket.on('save_request_received', () => {
+    if (!saveBanner) return;
+    saveBanner.classList.remove('hidden');
+    saveBannerText.textContent = t('saveRequestReceived');
+    saveContactBtn.disabled = false;
+    saveContactBtn.textContent = t('saveAcceptBtn');
+    playChime(700, 0.14);
+  });
+
+  socket.on('contact_saved', ({ partnerUid, partnerGender: pGender, savedAt }) => {
+    if (!partnerUid) return;
+    const list = loadSavedContacts();
+    if (!list.some(c => c.userId === partnerUid)) {
+      const idx = list.length + 1;
+      const gLabel = pGender === 'female' ? 'Female' : pGender === 'male' ? 'Male' : 'Stranger';
+      list.push({
+        userId: partnerUid,
+        gender: pGender || null,
+        name: `${gLabel} #${idx}`,
+        savedAt: savedAt || Date.now()
+      });
+      storeSavedContacts(list);
+    }
+    onlineContactIds.add(partnerUid);
+    updateContactsDot();
+    if (saveBanner) saveBanner.classList.add('hidden');
+    addSystemMessage(t('sysContactSaved'), true);
+    playChime(820, 0.18);
+  });
+
+  socket.on('connect', () => {
+    syncContactsToServer();
+  });
+
+  socket.on('contacts_status', ({ onlineIds }) => {
+    onlineContactIds = new Set(Array.isArray(onlineIds) ? onlineIds : []);
+    updateContactsDot();
+    if (contactsModal && !contactsModal.classList.contains('hidden')) {
+      renderSavedContacts();
+    }
+  });
+
+  socket.on('saved_contact_online', ({ userId }) => {
+    onlineContactIds.add(userId);
+    updateContactsDot();
+    const match = loadSavedContacts().find(c => c.userId === userId);
+    if (match) showOnlineAlert(match.name);
+    if (contactsModal && !contactsModal.classList.contains('hidden')) {
+      renderSavedContacts();
+    }
+  });
+
+  socket.on('saved_contact_offline', ({ userId }) => {
+    onlineContactIds.delete(userId);
+    updateContactsDot();
+    if (contactsModal && !contactsModal.classList.contains('hidden')) {
+      renderSavedContacts();
+    }
   });
 
   socket.on('partner_typing', (isTyping) => {
