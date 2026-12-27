@@ -110,11 +110,11 @@ body.in-chat .hero-scene {
   opacity: 0.92;
 }
 .stranger-left {
-  left: max(1%, calc(50% - 620px));
+  left: max(22px, calc(50% - 585px));
   animation: floatSlow 7s ease-in-out infinite;
 }
 .stranger-right {
-  right: max(1%, calc(50% - 620px));
+  right: max(22px, calc(50% - 585px));
   animation: floatSlow 7.6s ease-in-out infinite reverse;
 }
 @keyframes floatSlow {
@@ -153,11 +153,11 @@ body.in-chat .hero-scene {
   color: #dbe4ff;
   border-bottom-right-radius: 4px;
 }
-.stranger-left .b1 { top: -82px; left: 52px; animation-delay: 0s; }
+.stranger-left .b1 { top: -82px; left: 68px; animation-delay: 0s; }
 .stranger-left .b2 { top: -24px; left: 108px; animation-delay: 1.8s; font-family: "Hind Siliguri", sans-serif; }
 .stranger-left .b3 { top: 34px; left: 164px; animation-delay: 3.1s; }
 
-.stranger-right .b1 { top: -82px; right: 52px; animation-delay: 0.9s; }
+.stranger-right .b1 { top: -82px; right: 68px; animation-delay: 0.9s; }
 .stranger-right .b2 { top: -24px; right: 108px; animation-delay: 2.5s; font-family: "Hind Siliguri", sans-serif; }
 .stranger-right .b3 { top: 34px; right: 164px; animation-delay: 3.8s; }
 
@@ -231,7 +231,7 @@ body.in-chat .hero-scene {
   .stranger-left .b3, .stranger-right .b3 { display: none; }
 }
 
-/* Mobile-first responsive hero layout so silhouettes + bubbles shine on phones */
+/* Mobile-first responsive hero layout so silhouettes + bubbles fit cleanly with ZERO scroll */
 @media (max-width: 640px) {
   .hero-scene {
     opacity: 1;
@@ -240,14 +240,15 @@ body.in-chat .hero-scene {
     opacity: 0 !important;
   }
   .signal-bridge {
-    opacity: 0.9;
+    opacity: 0.92;
   }
   .stranger {
-    width: 152px;
-    bottom: -18px;
-    opacity: 0.92;
+    width: 132px;
+    bottom: -14px;
+    opacity: 0.96;
     animation: none;
     transform: none;
+    z-index: 0;
   }
   .stranger .person-svg {
     animation: floatSlow 7s ease-in-out infinite;
@@ -256,42 +257,42 @@ body.in-chat .hero-scene {
     animation-direction: reverse;
     animation-duration: 7.6s;
   }
-  .stranger-left { left: -20px; }
-  .stranger-right { right: -20px; }
+  .stranger-left { left: -6px; }
+  .stranger-right { right: -6px; }
 
-  /* Pin readable chat bubbles near upper side gaps above the card */
+  /* Pin readable chat bubbles in the clear strip right BELOW the topbar and ABOVE the card */
   .stranger-left .b1,
   .stranger-right .b1 {
     position: fixed;
-    top: 66px;
+    top: 58px;
     font-size: 0.72rem;
     padding: 6px 11px;
-    z-index: 1;
+    z-index: 2;
     animation: bubbleDrift 4.8s ease-in-out infinite;
   }
   .stranger-left .b1 {
-    left: 12px;
-    box-shadow: 0 8px 24px rgba(229, 184, 105, 0.28);
+    left: 10px;
+    box-shadow: 0 8px 24px rgba(229, 184, 105, 0.3);
   }
   .stranger-right .b1 {
-    right: 12px;
+    right: 10px;
     animation-delay: 1.2s;
-    box-shadow: 0 8px 24px rgba(110, 142, 251, 0.3);
+    box-shadow: 0 8px 24px rgba(110, 142, 251, 0.32);
   }
   .stranger-left .b2,
   .stranger-right .b2 {
     display: none;
   }
-  /* Show typing dots subtly above each phone silhouette */
+  /* Show typing dots subtly next to each bottom silhouette */
   .stranger-left .b3,
   .stranger-right .b3 {
     display: inline-flex;
-    top: -12px;
-    padding: 7px 11px;
-    transform: scale(0.88);
+    top: 8px;
+    padding: 6px 10px;
+    transform: scale(0.84);
   }
-  .stranger-left .b3 { left: 46px; }
-  .stranger-right .b3 { right: 46px; }
+  .stranger-left .b3 { left: 96px; }
+  .stranger-right .b3 { right: 96px; }
 
   .ambient-a { width: 320px; height: 320px; top: -80px; left: -90px; opacity: 0.65; }
   .ambient-b { width: 340px; height: 340px; bottom: -90px; right: -90px; opacity: 0.65; }
@@ -1073,14 +1074,90 @@ body.in-chat .hero-scene {
 }
 
 @media (max-width: 560px) {
-  .app-shell { padding: 8px; }
-  .topbar { padding: 8px 11px; margin-bottom: 8px; }
+  .app-shell { padding: 8px 8px 6px; }
+  .topbar { padding: 7px 10px; margin-bottom: 6px; border-radius: 13px; }
+  .brand-name { font-size: 0.9rem; }
+  .icon-btn, .lang-btn { height: 31px; }
+  .icon-btn { width: 31px; }
   .online-label { display: none; }
-  .landing-view { padding: 48px 2px 72px; align-items: flex-start; }
-  .landing-card { padding: 26px 18px 22px; border-radius: 22px; }
-  .hero-title { font-size: 1.75rem; }
-  .hero-sub { font-size: 0.9rem; margin-bottom: 18px; }
-  .rules-grid { gap: 8px; margin-top: 22px; padding-top: 16px; }
+
+  .landing-view {
+    padding: 40px 2px 104px;
+    align-items: center;
+    overflow: hidden;
+  }
+  .landing-card {
+    padding: 18px 15px 14px;
+    border-radius: 20px;
+    background: linear-gradient(
+      145deg,
+      rgba(24, 21, 28, 0.66),
+      rgba(13, 17, 26, 0.68) 55%,
+      rgba(16, 22, 38, 0.68)
+    );
+  }
+  .badge {
+    font-size: 0.67rem;
+    padding: 4px 10px;
+    margin-bottom: 10px;
+  }
+  .hero-title {
+    font-size: 1.48rem;
+    margin-bottom: 6px;
+  }
+  .hero-sub {
+    font-size: 0.8rem;
+    line-height: 1.42;
+    margin-bottom: 12px;
+  }
+  .entry-gate {
+    padding: 11px 11px 9px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+  }
+  .gender-label {
+    font-size: 0.84rem;
+    margin-bottom: 8px;
+  }
+  .gender-group {
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+  .gender-btn {
+    height: 38px;
+    font-size: 0.85rem;
+    border-radius: 10px;
+  }
+  .age-check {
+    padding: 7px 9px;
+    font-size: 0.76rem;
+    gap: 7px;
+  }
+  .age-check input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+  }
+  .entry-hint {
+    font-size: 0.71rem;
+    margin-top: 6px;
+  }
+  .primary-btn {
+    padding: 11px 24px;
+    font-size: 0.92rem;
+    border-radius: 12px;
+  }
+  .rules-grid {
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+  .rule-item {
+    font-size: 0.68rem;
+    gap: 3px;
+  }
+  .rule-icon {
+    font-size: 1rem;
+  }
   .msg-row { max-width: 86%; }
   .skip-btn { padding: 0 12px; }
 }
