@@ -24,6 +24,8 @@
       icebreakerLabel: 'Conversation starter',
       badgeMale: '👦 Male • 18+',
       badgeFemale: '👧 Female • 18+',
+      partnerMale: '👦 Male',
+      partnerFemale: '👧 Female',
       connectedStatus: 'Connected with a stranger',
       endedStatus: 'Chat ended',
       report: 'Report',
@@ -38,6 +40,8 @@
       confirmReport: 'Report & Leave',
       sysWaiting: 'Waiting for another stranger to join...',
       sysMatched: 'You are now connected to a random stranger. Say hi!',
+      sysMatchedMale: 'Connected with a Male stranger. Say hi!',
+      sysMatchedFemale: 'Connected with a Female stranger. Say hi!',
       sysPartnerLeft: 'Stranger has disconnected.',
       sysPartnerSkipped: 'Stranger skipped to someone else.',
       sysYouEnded: 'You ended the conversation. All messages are gone.',
@@ -71,6 +75,8 @@
       icebreakerLabel: 'কথা শুরুর আইডিয়া',
       badgeMale: '👦 ছেলে • ১৮+',
       badgeFemale: '👧 মেয়ে • ১৮+',
+      partnerMale: '👦 ছেলে',
+      partnerFemale: '👧 মেয়ে',
       connectedStatus: 'একজন স্ট্রেঞ্জারের সাথে যুক্ত আছেন',
       endedStatus: 'চ্যাট শেষ হয়েছে',
       report: 'রিপোর্ট',
@@ -85,6 +91,8 @@
       confirmReport: 'রিপোর্ট ও বের হোন',
       sysWaiting: 'অন্য একজন স্ট্রেঞ্জার আসার অপেক্ষা করা হচ্ছে...',
       sysMatched: 'একজন অচেনা স্ট্রেঞ্জারের সাথে যুক্ত হয়েছেন। হ্যালো বলুন!',
+      sysMatchedMale: 'একজন ছেলে স্ট্রেঞ্জারের সাথে যুক্ত হয়েছেন। হ্যালো বলুন!',
+      sysMatchedFemale: 'একজন মেয়ে স্ট্রেঞ্জারের সাথে যুক্ত হয়েছেন। হ্যালো বলুন!',
       sysPartnerLeft: 'স্ট্রেঞ্জার চ্যাট থেকে বেরিয়ে গেছেন।',
       sysPartnerSkipped: 'স্ট্রেঞ্জার অন্য কারও সাথে চলে গেছেন।',
       sysYouEnded: 'আপনি চ্যাট শেষ করেছেন। সব মেসেজ মুছে গেছে।',
@@ -122,6 +130,7 @@
   let soundOn = true;
   let state = 'landing'; // landing | waiting | connected | ended
   let selectedGender = null; // 'male' | 'female'
+  let partnerGender = null;  // 'male' | 'female' | null
   let typingTimeout = null;
   let toastTimeout = null;
   let audioCtx = null;
@@ -140,6 +149,7 @@
   const startBtn = document.getElementById('startBtn');
   const statusDot = document.getElementById('statusDot');
   const statusText = document.getElementById('statusText');
+  const partnerGenderBadge = document.getElementById('partnerGenderBadge');
   const reportBtn = document.getElementById('reportBtn');
   const stopBtn = document.getElementById('stopBtn');
   const messagesEl = document.getElementById('messages');
@@ -172,8 +182,20 @@
     langToggle.textContent = t('langBtn');
     skipBtn.textContent = state === 'ended' ? t('newChat') : t('next');
     updateGenderBadge();
+    updatePartnerBadge();
     updateIcebreaker();
     updateStatusBar();
+  }
+
+  function updatePartnerBadge() {
+    if (!partnerGenderBadge) return;
+    const show = state === 'connected' && (partnerGender === 'male' || partnerGender === 'female');
+    partnerGenderBadge.classList.toggle('hidden', !show);
+    partnerGenderBadge.classList.remove('male', 'female');
+    if (show) {
+      partnerGenderBadge.classList.add(partnerGender);
+      partnerGenderBadge.textContent = partnerGender === 'male' ? t('partnerMale') : t('partnerFemale');
+    }
   }
 
   function updateGenderBadge() {
@@ -212,6 +234,7 @@
     if (state === 'connected') statusText.textContent = t('connectedStatus');
     else if (state === 'waiting') statusText.textContent = t('waitingStatus');
     else statusText.textContent = t('endedStatus');
+    updatePartnerBadge();
     reportBtn.classList.toggle('hidden', state !== 'connected');
   }
 
@@ -410,20 +433,29 @@
   });
 
   socket.on('waiting', () => {
+    partnerGender = null;
     state = 'waiting';
     showWaitingView(true);
     updateStatusBar();
     setChatEnabled(false);
   });
 
-  socket.on('matched', () => {
+  socket.on('matched', (data = {}) => {
     clearConversation();
+    partnerGender = data && (data.partnerGender === 'male' || data.partnerGender === 'female')
+      ? data.partnerGender
+      : null;
     showWaitingView(false);
     state = 'connected';
     updateStatusBar();
     skipBtn.textContent = t('next');
     setChatEnabled(true);
-    addSystemMessage(t('sysMatched'), true);
+    const welcomeKey = partnerGender === 'male'
+      ? 'sysMatchedMale'
+      : partnerGender === 'female'
+        ? 'sysMatchedFemale'
+        : 'sysMatched';
+    addSystemMessage(t(welcomeKey), true);
     playChime(740, 0.16);
   });
 
@@ -453,6 +485,7 @@
   });
 
   socket.on('partner_disconnected', ({ reason }) => {
+    partnerGender = null;
     state = 'ended';
     showWaitingView(false);
     typingIndicator.classList.add('hidden');
@@ -464,6 +497,7 @@
 
   socket.on('report_confirmed', () => {
     clearConversation();
+    partnerGender = null;
     showWaitingView(false);
     state = 'ended';
     setChatEnabled(false);
@@ -473,6 +507,7 @@
   });
 
   socket.on('blocked_notice', () => {
+    partnerGender = null;
     state = 'ended';
     showWaitingView(false);
     setChatEnabled(false);
@@ -482,6 +517,7 @@
 
   socket.on('entry_required', () => {
     document.body.classList.remove('in-chat');
+    partnerGender = null;
     showWaitingView(false);
     clearConversation();
     state = 'landing';
