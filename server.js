@@ -436,6 +436,14 @@ io.on('connection', (socket) => {
     if (partner) partner.emit('partner_typing', Boolean(isTyping));
   });
 
+  socket.on('messages_seen', (payload) => {
+    const pair = activePairs.get(socket.id);
+    if (!pair) return;
+    const upToTs = Number(payload && payload.upToTs) || Date.now();
+    const partner = io.sockets.sockets.get(pair.partnerId);
+    if (partner) partner.emit('partner_seen', { upToTs });
+  });
+
   socket.on('send_message', (payload) => {
     const pair = activePairs.get(socket.id);
     if (!pair) return;
