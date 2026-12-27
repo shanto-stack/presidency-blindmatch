@@ -45,12 +45,12 @@
       waitingPanelTitle: 'Searching for a stranger...',
       waitingPanelSub: 'Hang tight! As soon as someone else joins, your chat will start automatically.',
       icebreakerLabel: 'Conversation starter',
-      badgeMale: '👦 Male • 18+',
-      badgeFemale: '👧 Female • 18+',
-      badgeStranger: '🎭 Stranger • 18+',
-      partnerMale: '👦 Male',
-      partnerFemale: '👧 Female',
-      partnerStranger: '🎭 Stranger',
+      badgeMale: 'Male · 18+',
+      badgeFemale: 'Female · 18+',
+      badgeStranger: 'Stranger · 18+',
+      partnerMale: 'Male',
+      partnerFemale: 'Female',
+      partnerStranger: 'Stranger',
       connectedStatus: 'Connected with a stranger',
       endedStatus: 'Chat ended',
       report: 'Report',
@@ -90,8 +90,8 @@
       savedContactsTitle: 'Favorites',
       savedContactsSub: 'Rename your favorites anytime and chat directly whenever they are online.',
       savedContactsEmpty: 'No favorites yet. Chat 10+ messages to save someone!',
-      enableNotif: '🔔 Enable Mobile Notifications',
-      notifEnabled: '✅ Mobile Notifications Enabled',
+      enableNotif: 'Enable Mobile Notifications',
+      notifEnabled: 'Notifications Enabled',
       notifBlocked: 'Notifications blocked in browser settings',
       contactOnlineNow: 'is online now!',
       onlineNowLabel: 'Online now',
@@ -129,12 +129,12 @@
       waitingPanelTitle: 'একজন স্ট্রেঞ্জার খোঁজা হচ্ছে...',
       waitingPanelSub: 'একটু অপেক্ষা করো! আরেকজন জয়েন করলেই সাথে সাথে তোমাদের চ্যাট শুরু হয়ে যাবে।',
       icebreakerLabel: 'কথা শুরুর আইডিয়া',
-      badgeMale: '👦 ছেলে • ১৮+',
-      badgeFemale: '👧 মেয়ে • ১৮+',
-      badgeStranger: '🎭 স্ট্রেঞ্জার • ১৮+',
-      partnerMale: '👦 ছেলে',
-      partnerFemale: '👧 মেয়ে',
-      partnerStranger: '🎭 স্ট্রেঞ্জার',
+      badgeMale: 'ছেলে · ১৮+',
+      badgeFemale: 'মেয়ে · ১৮+',
+      badgeStranger: 'স্ট্রেঞ্জার · ১৮+',
+      partnerMale: 'ছেলে',
+      partnerFemale: 'মেয়ে',
+      partnerStranger: 'স্ট্রেঞ্জার',
       connectedStatus: 'একজন স্ট্রেঞ্জারের সাথে যুক্ত আছেন',
       endedStatus: 'চ্যাট শেষ হয়েছে',
       report: 'রিপোর্ট',
@@ -174,8 +174,8 @@
       savedContactsTitle: 'ফেভারিটস',
       savedContactsSub: 'পছন্দমতো নাম সেভ করে রাখো এবং সে অনলাইনে এলে সরাসরি চ্যাট করো।',
       savedContactsEmpty: 'এখনো কোনো ফেভারিট নেই। ১০টি মেসেজ হলেই সেভ অপশন আসবে!',
-      enableNotif: '🔔 মোবাইল নোটিফিকেশন চালু করো',
-      notifEnabled: '✅ মোবাইল নোটিফিকেশন চালু আছে',
+      enableNotif: 'মোবাইল নোটিফিকেশন চালু করো',
+      notifEnabled: 'নোটিফিকেশন চালু আছে',
       notifBlocked: 'ব্রাউজার সেটিংস থেকে নোটিফিকেশন ব্লক করা',
       contactOnlineNow: 'এখন অনলাইনে এসেছে!',
       onlineNowLabel: 'অনলাইনে আছে',
@@ -446,7 +446,7 @@
   }
 
   function showOnlineAlert(label) {
-    const msg = `🟢 ${label} ${t('contactOnlineNow')}`;
+    const msg = `${label} ${t('contactOnlineNow')}`;
     if (onlineAlertToast) {
       onlineAlertToast.textContent = msg;
       onlineAlertToast.classList.remove('hidden');
@@ -481,7 +481,8 @@
       const info = document.createElement('div');
       info.className = 'contact-info';
       const icon = document.createElement('span');
-      icon.textContent = c.gender === 'female' ? '👧' : c.gender === 'male' ? '👦' : '🎭';
+      icon.className = 'contact-avatar' + (c.gender === 'female' ? ' female' : c.gender === 'male' ? ' male' : '');
+      icon.textContent = (c.name || '?').slice(0, 1).toUpperCase();
 
       const meta = document.createElement('div');
       meta.className = 'contact-meta';
@@ -496,7 +497,8 @@
       editBtn.type = 'button';
       editBtn.className = 'rename-btn';
       editBtn.title = t('renameTitle');
-      editBtn.textContent = '✏️';
+      editBtn.setAttribute('aria-label', t('renameTitle'));
+      editBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>';
       editBtn.addEventListener('click', () => {
         const input = document.createElement('input');
         input.type = 'text';
@@ -546,7 +548,7 @@
         socket.emit('invite_saved_contact', { targetUid: c.userId, gender: selectedGender || 'stranger' });
         contactsModal.classList.add('hidden');
         if (onlineAlertToast) {
-          onlineAlertToast.textContent = `💬 ${t('inviteSentToast')}`;
+          onlineAlertToast.textContent = t('inviteSentToast');
           onlineAlertToast.classList.remove('hidden');
           clearTimeout(alertToastTimer);
           alertToastTimer = setTimeout(() => onlineAlertToast.classList.add('hidden'), 4200);
@@ -730,7 +732,7 @@
     trigger.type = 'button';
     trigger.className = 'react-trigger';
     trigger.setAttribute('aria-label', 'React');
-    trigger.textContent = '☺';
+    trigger.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>';
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       openReactionPicker(bubble, msgId);

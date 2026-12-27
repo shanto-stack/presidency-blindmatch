@@ -28,9 +28,12 @@
 html, body {
   height: 100%;
   background: var(--bg);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
   color: var(--text);
   font-family: "Plus Jakarta Sans", "Hind Siliguri", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overflow: hidden;
 }
 
@@ -369,6 +372,7 @@ body.in-chat .hero-scene {
   background: rgba(255, 255, 255, 0.03);
   font-size: 0.8rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 .online-label {
@@ -607,7 +611,15 @@ body.in-chat .hero-scene {
   line-height: 1.4;
 }
 .rule-icon {
-  font-size: 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--accent);
 }
 
 /* Chat View */
@@ -1402,6 +1414,29 @@ body.in-chat .hero-scene {
   color: var(--live);
   font-weight: 600;
 }
+.gender-btn:active,
+.primary-btn:active,
+.skip-btn:active,
+.send-btn:active,
+.chat-now-btn:active {
+  transform: scale(0.975);
+}
+.contact-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.contact-avatar.male { color: #93b4ff; border-color: rgba(110, 142, 251, 0.35); background: rgba(110, 142, 251, 0.1); }
+.contact-avatar.female { color: #f9a8d4; border-color: rgba(244, 114, 182, 0.35); background: rgba(244, 114, 182, 0.1); }
 
 .online-alert-toast {
   position: fixed;
