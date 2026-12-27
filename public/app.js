@@ -928,4 +928,11 @@
 
   applyLang();
   updateEntryGate();
+
+  // Register PWA Service Worker for app install & APK packaging
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
 })();
