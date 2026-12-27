@@ -254,6 +254,99 @@
   let lastReceivedTs = 0;
   let lastSeenSentTs = 0;
   let lastPartnerSeenTs = 0;
+  const REACTION_EMOJIS = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+  const messageReactions = new Map(); // msgId -> { me: string|null, them: string|null }
+  let activePicker = null;
+  let longPressTimer = null;
+
+  function closeReactionPicker() {
+    if (activePicker) {
+      activePicker.remove();
+      activePicker = null;
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    if (activePicker && !activePicker.contains(e.target) && !e.target.closest('.react-trigger')) {
+      closeReactionPicker();
+    }
+  });
+
+  function sendReaction(msgId, emoji) {
+    if (state !== 'connected' || !msgId) return;
+    const current = (messageReactions.get(msgId) || {}).me || null;
+    const next = current === emoji ? null : emoji;
+    socket.emit('react_message', { msgId, emoji: next });
+    closeReactionPicker();
+  }
+
+  function renderReactionPill(msgId) {
+    const row = messagesEl.querySelector(`.msg-row[data-id="${msgId}"]`);
+    if (!row) return;
+    let pill = row.querySelector('.reaction-pill');
+    const data = messageReactions.get(msgId) || { me: null, them: null };
+    const list = [data.me, data.them].filter(Boolean);
+    if (list.length === 0) {
+      if (pill) pill.remove();
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'reaction-pill';
+      pill.addEventListener('click', () => {
+        if (data.me) sendReaction(msgId, data.me);
+      });
+      const timeEl = row.querySelector('.msg-time');
+      row.insertBefore(pill, timeEl);
+    }
+    const counts = new Map();
+    list.forEach((em) => counts.set(em, (counts.get(em) || 0) + 1));
+    pill.innerHTML = '';
+    counts.forEach((cnt, em) => {
+      const span = document.createElement('span');
+      span.textContent = em;
+      pill.appendChild(span);
+      if (cnt > 1) {
+        const num = document.createElement('span');
+        num.className = 'reaction-count';
+        num.textContent = String(cnt);
+        pill.appendChild(num);
+      }
+    });
+  }
+
+  function openReactionPicker(anchorEl, msgId) {
+    if (state !== 'connected' || !msgId) return;
+    closeReactionPicker();
+    const picker = document.createElement('div');
+    picker.className = 'reaction-picker';
+    const currentMe = (messageReactions.get(msgId) || {}).me || null;
+
+    REACTION_EMOJIS.forEach((emoji) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'reaction-opt' + (currentMe === emoji ? ' selected' : '');
+      btn.textContent = emoji;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sendReaction(msgId, emoji);
+      });
+      picker.appendChild(btn);
+    });
+
+    document.body.appendChild(picker);
+    activePicker = picker;
+
+    const rect = anchorEl.getBoundingClientRect();
+    const pRect = picker.getBoundingClientRect();
+    let top = rect.top - pRect.height - 8;
+    if (top < 12) top = rect.bottom + 8;
+    let left = rect.left + (rect.width - pRect.width) / 2;
+    left = Math.max(10, Math.min(left, window.innerWidth - pRect.width - 10));
+    picker.style.top = `${top}px`;
+    picker.style.left = `${left}px`;
+  }
 
   function emitSeenIfVisible() {
     if (state !== 'connected') return;
@@ -535,15 +628,50 @@
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
-  function addChatBubble(who, text, ts) {
+  function addChatBubble(who, text, ts, id) {
     const msgTs = ts || Date.now();
+    const msgId = id || `m_${msgTs}`;
     const row = document.createElement('div');
     row.className = `msg-row ${who}`;
     row.dataset.ts = String(msgTs);
+    row.dataset.id = msgId;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-bubble-wrap';
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
     bubble.textContent = text; // safe textContent (zero XSS)
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'react-trigger';
+    trigger.setAttribute('aria-label', 'React');
+    trigger.textContent = '☺';
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openReactionPicker(bubble, msgId);
+    });
+
+    // Long-press on mobile & right-click / double-click on PC
+    bubble.addEventListener('touchstart', () => {
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => openReactionPicker(bubble, msgId), 380);
+    }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach((ev) => {
+      bubble.addEventListener(ev, () => clearTimeout(longPressTimer), { passive: true });
+    });
+    bubble.addEventListener('contextmenu', (e) => {
+      if (state !== 'connected') return;
+      e.preventDefault();
+      openReactionPicker(bubble, msgId);
+    });
+    bubble.addEventListener('dblclick', () => {
+      openReactionPicker(bubble, msgId);
+    });
+
+    wrap.appendChild(bubble);
+    wrap.appendChild(trigger);
 
     const time = document.createElement('div');
     time.className = 'msg-time';
@@ -558,7 +686,7 @@
       time.appendChild(seen);
     }
 
-    row.appendChild(bubble);
+    row.appendChild(wrap);
     row.appendChild(time);
     messagesEl.appendChild(row);
     messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -571,6 +699,8 @@
   }
 
   function clearConversation() {
+    closeReactionPicker();
+    messageReactions.clear();
     messagesEl.innerHTML = '';
     sessionTranscript = [];
     lastReceivedTs = 0;
@@ -771,17 +901,26 @@
 
   socket.on('message_sent', (msg) => {
     sessionTranscript.push({ who: 'me', text: msg.text, ts: msg.ts });
-    addChatBubble('me', msg.text, msg.ts);
+    addChatBubble('me', msg.text, msg.ts, msg.id);
     renderSeenIndicator();
   });
 
   socket.on('message_received', (msg) => {
     typingIndicator.classList.add('hidden');
     sessionTranscript.push({ who: 'them', text: msg.text, ts: msg.ts });
-    addChatBubble('them', msg.text, msg.ts);
+    addChatBubble('them', msg.text, msg.ts, msg.id);
     playChime(520, 0.1);
     lastReceivedTs = Math.max(lastReceivedTs, Number(msg.ts) || Date.now());
     emitSeenIfVisible();
+  });
+
+  socket.on('message_reaction', ({ msgId, emoji, who }) => {
+    if (!msgId || (who !== 'me' && who !== 'them')) return;
+    const entry = messageReactions.get(msgId) || { me: null, them: null };
+    entry[who] = emoji || null;
+    messageReactions.set(msgId, entry);
+    renderReactionPill(msgId);
+    if (who === 'them' && emoji) playChime(660, 0.08);
   });
 
   socket.on('partner_seen', ({ upToTs }) => {

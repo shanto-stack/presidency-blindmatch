@@ -847,6 +847,7 @@ body.in-chat .hero-scene {
 }
 
 .msg-row {
+  position: relative;
   display: flex;
   flex-direction: column;
   max-width: 78%;
@@ -861,12 +862,123 @@ body.in-chat .hero-scene {
   align-items: flex-start;
 }
 
+.msg-bubble-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.msg-row.me .msg-bubble-wrap {
+  flex-direction: row-reverse;
+}
+.react-trigger {
+  opacity: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(20, 25, 35, 0.9);
+  color: var(--muted);
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.12s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+.msg-row:hover .react-trigger,
+.react-trigger:focus-visible {
+  opacity: 1;
+}
+.react-trigger:hover {
+  color: var(--accent);
+  transform: scale(1.1);
+}
+@media (hover: none) {
+  .react-trigger {
+    display: none;
+  }
+}
+
+.reaction-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: -7px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: #141923;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  font-size: 0.82rem;
+  line-height: 1.25;
+  cursor: pointer;
+  z-index: 2;
+  animation: popIn 0.16s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.msg-row.me .reaction-pill {
+  margin-right: 6px;
+}
+.msg-row.them .reaction-pill {
+  margin-left: 6px;
+}
+.reaction-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.reaction-picker {
+  position: fixed;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgba(18, 22, 31, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  animation: popIn 0.15s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.reaction-opt {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  font-size: 1.22rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.reaction-opt:hover {
+  transform: scale(1.28) translateY(-2px);
+  background: rgba(255, 255, 255, 0.08);
+}
+.reaction-opt.selected {
+  background: rgba(229, 184, 105, 0.22);
+  box-shadow: 0 0 0 1px rgba(229, 184, 105, 0.45);
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .bubble {
+  user-select: text;
+  -webkit-touch-callout: none;
   padding: 11px 16px;
   border-radius: 18px;
   font-size: 0.95rem;
