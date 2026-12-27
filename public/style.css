@@ -892,6 +892,15 @@ body.in-chat .hero-scene {
   color: var(--muted);
   margin-top: 4px;
   padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.seen-tag {
+  color: var(--live);
+  font-weight: 600;
+  font-size: 0.69rem;
+  letter-spacing: 0.01em;
 }
 
 .system-msg {

@@ -15,6 +15,7 @@
   function reportVisibility() {
     const isVisible = document.visibilityState === 'visible' && !document.hidden;
     socket.emit('presence_state', { visible: isVisible });
+    if (isVisible) emitSeenIfVisible();
   }
   document.addEventListener('visibilitychange', reportVisibility);
   window.addEventListener('focus', reportVisibility);
@@ -57,6 +58,7 @@
       next: 'Next',
       newChat: 'New Chat',
       strangerTyping: 'Stranger is typing',
+      seenLabel: 'Seen',
       inputPlaceholder: 'Say something nice...',
       reportTitle: 'Report this stranger?',
       reportDesc: 'This will immediately disconnect you and block them from matching with you again.',
@@ -131,6 +133,7 @@
       next: 'পরবর্তী',
       newChat: 'নতুন চ্যাট',
       strangerTyping: 'স্ট্রেঞ্জার লিখছেন',
+      seenLabel: 'সিন',
       inputPlaceholder: 'কিছু লিখুন...',
       reportTitle: 'এই স্ট্রেঞ্জারকে রিপোর্ট করবেন?',
       reportDesc: 'এটি সাথে সাথে সংযোগ বিচ্ছিন্ন করবে এবং তাকে আবার আপনার সাথে ম্যাচ হতে দেবে না।',
@@ -248,6 +251,38 @@
   let sessionTranscript = [];
   let onlineContactIds = new Set();
   let alertToastTimer = null;
+  let lastReceivedTs = 0;
+  let lastSeenSentTs = 0;
+  let lastPartnerSeenTs = 0;
+
+  function emitSeenIfVisible() {
+    if (state !== 'connected') return;
+    const isVisible = document.visibilityState === 'visible' && !document.hidden;
+    if (!isVisible) return;
+    if (lastReceivedTs > lastSeenSentTs) {
+      lastSeenSentTs = lastReceivedTs;
+      socket.emit('messages_seen', { upToTs: lastReceivedTs });
+    }
+  }
+
+  function renderSeenIndicator() {
+    const tags = messagesEl.querySelectorAll('.msg-row.me .seen-tag');
+    tags.forEach((el) => el.classList.add('hidden'));
+    if (!lastPartnerSeenTs) return;
+    const sentRows = messagesEl.querySelectorAll('.msg-row.me');
+    let targetRow = null;
+    sentRows.forEach((row) => {
+      const ts = Number(row.dataset.ts || 0);
+      if (ts <= lastPartnerSeenTs) targetRow = row;
+    });
+    if (targetRow) {
+      const tag = targetRow.querySelector('.seen-tag');
+      if (tag) {
+        tag.textContent = `✓✓ ${t('seenLabel')}`;
+        tag.classList.remove('hidden');
+      }
+    }
+  }
 
   function loadSavedContacts() {
     try {
@@ -402,6 +437,7 @@
     updateGenderBadge();
     updatePartnerBadge();
     updateIcebreaker();
+    renderSeenIndicator();
     updateStatusBar();
   }
 
@@ -500,8 +536,10 @@
   }
 
   function addChatBubble(who, text, ts) {
+    const msgTs = ts || Date.now();
     const row = document.createElement('div');
     row.className = `msg-row ${who}`;
+    row.dataset.ts = String(msgTs);
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
@@ -509,7 +547,16 @@
 
     const time = document.createElement('div');
     time.className = 'msg-time';
-    time.textContent = formatTime(ts);
+    const timeText = document.createElement('span');
+    timeText.textContent = formatTime(msgTs);
+    time.appendChild(timeText);
+
+    if (who === 'me') {
+      const seen = document.createElement('span');
+      seen.className = 'seen-tag hidden';
+      seen.textContent = `✓✓ ${t('seenLabel')}`;
+      time.appendChild(seen);
+    }
 
     row.appendChild(bubble);
     row.appendChild(time);
@@ -526,6 +573,9 @@
   function clearConversation() {
     messagesEl.innerHTML = '';
     sessionTranscript = [];
+    lastReceivedTs = 0;
+    lastSeenSentTs = 0;
+    lastPartnerSeenTs = 0;
     resetSaveBanner();
     typingIndicator.classList.add('hidden');
     warningToast.classList.add('hidden');
@@ -722,6 +772,7 @@
   socket.on('message_sent', (msg) => {
     sessionTranscript.push({ who: 'me', text: msg.text, ts: msg.ts });
     addChatBubble('me', msg.text, msg.ts);
+    renderSeenIndicator();
   });
 
   socket.on('message_received', (msg) => {
@@ -729,6 +780,17 @@
     sessionTranscript.push({ who: 'them', text: msg.text, ts: msg.ts });
     addChatBubble('them', msg.text, msg.ts);
     playChime(520, 0.1);
+    lastReceivedTs = Math.max(lastReceivedTs, Number(msg.ts) || Date.now());
+    emitSeenIfVisible();
+  });
+
+  socket.on('partner_seen', ({ upToTs }) => {
+    if (state !== 'connected') return;
+    const ts = Number(upToTs) || Date.now();
+    if (ts > lastPartnerSeenTs) {
+      lastPartnerSeenTs = ts;
+      renderSeenIndicator();
+    }
   });
 
   socket.on('save_unlocked', () => {
