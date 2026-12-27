@@ -401,7 +401,7 @@ io.on('connection', (socket) => {
     }
     const gender = payload && payload.gender;
     const ageVerified = Boolean(payload && payload.ageVerified);
-    if (!ageVerified || (gender !== 'male' && gender !== 'female')) {
+    if (!ageVerified || (gender !== 'male' && gender !== 'female' && gender !== 'stranger')) {
       socket.emit('entry_required');
       return;
     }
