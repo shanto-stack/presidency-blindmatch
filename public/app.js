@@ -5,7 +5,22 @@
     myUserId = 'u_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     localStorage.setItem('pbm_uid', myUserId);
   }
-  const socket = io({ auth: { userId: myUserId } });
+  const socket = io({
+    auth: {
+      userId: myUserId,
+      visible: document.visibilityState === 'visible' && !document.hidden
+    }
+  });
+
+  function reportVisibility() {
+    const isVisible = document.visibilityState === 'visible' && !document.hidden;
+    socket.emit('presence_state', { visible: isVisible });
+  }
+  document.addEventListener('visibilitychange', reportVisibility);
+  window.addEventListener('focus', reportVisibility);
+  window.addEventListener('pageshow', reportVisibility);
+  window.addEventListener('pagehide', () => socket.emit('presence_state', { visible: false }));
+  window.addEventListener('beforeunload', () => socket.emit('presence_state', { visible: false }));
 
   // i18n Dictionary (EN + বাংলা)
   const I18N = {
@@ -747,6 +762,7 @@
   });
 
   socket.on('connect', () => {
+    reportVisibility();
     syncContactsToServer();
   });
 
