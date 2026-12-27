@@ -10,9 +10,12 @@
   <meta property="og:title" content="Presidency Blindmatch" />
   <meta property="og:description" content="Anonymous 1-on-1 text-only conversations. Zero login, no numbers, vanishes when you leave." />
   <meta property="og:type" content="website" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:url" content="https://presidency-blindmatch.onrender.com/" />
+  <meta property="og:image" content="https://presidency-blindmatch.onrender.com/icon-512.png?v=3" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Presidency Blindmatch" />
   <meta name="twitter:description" content="Anonymous 1-on-1 text-only random chat. Zero login, zero traces." />
+  <meta name="twitter:image" content="https://presidency-blindmatch.onrender.com/icon-512.png?v=3" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -146,6 +149,16 @@
           <span id="onlineCount">0</span>
           <span class="online-label" data-i18n="online">online</span>
         </div>
+
+        <button id="shareTopBtn" class="icon-btn" type="button" aria-label="Share" title="Share">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+        </button>
 
         <button id="contactsToggle" class="icon-btn contacts-btn" type="button" aria-label="Saved Contacts" title="Saved Contacts">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -302,6 +315,16 @@
           <span class="ice-label" data-i18n="icebreakerLabel">Conversation starter</span>
           <p id="icebreakerText" class="ice-text">"Hi! What's on your mind today?"</p>
         </div>
+        <button id="shareWaitBtn" class="share-wait-btn" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span data-i18n="shareInviteBtn">Invite a friend</span>
+        </button>
       </div>
 
       <!-- Typing Indicator -->

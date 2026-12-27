@@ -107,6 +107,8 @@
       decline: 'Decline',
       remove: 'Remove',
       close: 'Close',
+      shareInviteBtn: 'Invite a friend',
+      shareCopied: 'Link copied! Share it with friends.',
       langBtn: 'বাংলা'
     },
     bn: {
@@ -191,6 +193,8 @@
       decline: 'বাদ দাও',
       remove: 'রিমুভ',
       close: 'বন্ধ',
+      shareInviteBtn: 'বন্ধুদের ইনভাইট করো',
+      shareCopied: 'লিংক কপি হয়েছে! এখন বন্ধুদের শেয়ার করো।',
       langBtn: 'EN'
     }
   };
@@ -255,6 +259,8 @@
   const cancelReport = document.getElementById('cancelReport');
   const confirmReport = document.getElementById('confirmReport');
   const contactsToggle = document.getElementById('contactsToggle');
+  const shareTopBtn = document.getElementById('shareTopBtn');
+  const shareWaitBtn = document.getElementById('shareWaitBtn');
   const contactsOnlineDot = document.getElementById('contactsOnlineDot');
   const contactsModal = document.getElementById('contactsModal');
   const closeContactsBtn = document.getElementById('closeContactsBtn');
@@ -897,6 +903,35 @@
     reportModal.classList.add('hidden');
     socket.emit('report_partner');
   });
+
+  async function shareSite() {
+    const shareData = {
+      title: 'Presidency Blindmatch',
+      text: lang === 'bn'
+        ? 'অচেনা মানুষের সাথে অ্যানোনিমাস টেক্সট আড্ডা—কোনো লগইন নেই!'
+        : 'Anonymous 1-on-1 text chat — zero login, zero traces.',
+      url: window.location.origin + '/'
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareData.url);
+      if (onlineAlertToast) {
+        onlineAlertToast.textContent = t('shareCopied');
+        onlineAlertToast.classList.remove('hidden');
+        clearTimeout(alertToastTimer);
+        alertToastTimer = setTimeout(() => onlineAlertToast.classList.add('hidden'), 3200);
+      }
+    } catch (_) {}
+  }
+  if (shareTopBtn) shareTopBtn.addEventListener('click', shareSite);
+  if (shareWaitBtn) shareWaitBtn.addEventListener('click', shareSite);
 
   if (contactsToggle) {
     contactsToggle.addEventListener('click', () => {
