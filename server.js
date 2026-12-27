@@ -359,6 +359,101 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('invite_saved_contact', (payload = {}) => {
+    const myUid = socketToUid.get(socket.id);
+    const targetUid = payload && payload.targetUid;
+    if (!myUid || typeof targetUid !== 'string' || targetUid === myUid) return;
+
+    // Ensure inviter has valid userMeta if inviting directly from landing/favorites
+    if (!userMeta.has(socket.id)) {
+      const g = payload.gender;
+      const validG = (g === 'male' || g === 'female' || g === 'stranger') ? g : 'stranger';
+      userMeta.set(socket.id, { gender: validG, ageVerified: true });
+    }
+
+    if (!isUidVisiblyOnline(targetUid)) {
+      socket.emit('invite_status', { ok: false, reason: 'offline' });
+      return;
+    }
+    const targetSids = uidToSockets.get(targetUid);
+    let targetSocket = null;
+    if (targetSids) {
+      for (const sid of targetSids) {
+        if (socketVisible.get(sid) === true && io.sockets.sockets.has(sid)) {
+          targetSocket = io.sockets.sockets.get(sid);
+          break;
+        }
+      }
+    }
+    if (!targetSocket) {
+      socket.emit('invite_status', { ok: false, reason: 'offline' });
+      return;
+    }
+    const myMeta = userMeta.get(socket.id) || {};
+    targetSocket.emit('direct_chat_invite', {
+      fromUid: myUid,
+      fromGender: myMeta.gender || null
+    });
+    socket.emit('invite_status', { ok: true, reason: 'sent' });
+  });
+
+  socket.on('accept_direct_invite', (payload = {}) => {
+    const myUid = socketToUid.get(socket.id);
+    const fromUid = payload && payload.fromUid;
+    if (!myUid || typeof fromUid !== 'string' || fromUid === myUid) return;
+
+    if (!userMeta.has(socket.id)) {
+      const g = payload.gender;
+      const validG = (g === 'male' || g === 'female' || g === 'stranger') ? g : 'stranger';
+      userMeta.set(socket.id, { gender: validG, ageVerified: true });
+    }
+
+    const fromSids = uidToSockets.get(fromUid);
+    let fromSocket = null;
+    if (fromSids) {
+      for (const sid of fromSids) {
+        const s = io.sockets.sockets.get(sid);
+        if (s) {
+          fromSocket = s;
+          if (socketVisible.get(sid) === true) break;
+        }
+      }
+    }
+    if (!fromSocket) {
+      socket.emit('invite_status', { ok: false, reason: 'offline' });
+      return;
+    }
+
+    removeFromQueue(socket.id);
+    removeFromQueue(fromSocket.id);
+    leaveCurrentPair(socket, 'partner_left');
+    leaveCurrentPair(fromSocket, 'partner_left');
+
+    const roomId = `r_${fromSocket.id.slice(0, 6)}_${socket.id.slice(0, 6)}_${Date.now()}`;
+    socket.join(roomId);
+    fromSocket.join(roomId);
+
+    activePairs.set(socket.id, { roomId, partnerId: fromSocket.id });
+    activePairs.set(fromSocket.id, { roomId, partnerId: socket.id });
+    roomStats.set(roomId, { msgCount: 0, unlocked: false, saveRequests: new Set() });
+
+    const myMeta = userMeta.get(socket.id) || {};
+    const fromMeta = userMeta.get(fromSocket.id) || {};
+    socket.emit('matched', { partnerGender: fromMeta.gender || null, isDirect: true });
+    fromSocket.emit('matched', { partnerGender: myMeta.gender || null, isDirect: true });
+  });
+
+  socket.on('decline_direct_invite', (payload = {}) => {
+    const fromUid = payload && payload.fromUid;
+    if (typeof fromUid !== 'string') return;
+    const fromSids = uidToSockets.get(fromUid);
+    if (!fromSids) return;
+    for (const sid of fromSids) {
+      const s = io.sockets.sockets.get(sid);
+      if (s) s.emit('invite_status', { ok: false, reason: 'declined' });
+    }
+  });
+
   socket.on('request_save_contact', () => {
     const pair = activePairs.get(socket.id);
     if (!pair) return;
