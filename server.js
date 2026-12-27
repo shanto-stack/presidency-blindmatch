@@ -67,6 +67,7 @@ const lastMessageTime = new Map(); // socketId -> timestamp (anti-spam)
 const blockedIds = new Map();  // socketId -> Set of blocked partnerIds
 const reportedCounts = new Map(); // ip -> count (lightweight moderation)
 
+const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😮', '😢', '😡', '👍']);
 // Convert Bengali digits (০-৯) & full-width digits to ASCII digits (0-9)
 const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
 function normalizeDigits(str) {
@@ -444,6 +445,22 @@ io.on('connection', (socket) => {
     if (partner) partner.emit('partner_seen', { upToTs });
   });
 
+  socket.on('react_message', (payload) => {
+    const pair = activePairs.get(socket.id);
+    if (!pair) return;
+    const msgId = payload && payload.msgId;
+    const emoji = payload && payload.emoji;
+    if (typeof msgId !== 'string' || !/^m_[a-zA-Z0-9_]{4,32}$/.test(msgId)) return;
+    const validEmoji = emoji === null ? null : (ALLOWED_REACTIONS.has(emoji) ? emoji : undefined);
+    if (validEmoji === undefined) return;
+
+    socket.emit('message_reaction', { msgId, emoji: validEmoji, who: 'me' });
+    const partner = io.sockets.sockets.get(pair.partnerId);
+    if (partner) {
+      partner.emit('message_reaction', { msgId, emoji: validEmoji, who: 'them' });
+    }
+  });
+
   socket.on('send_message', (payload) => {
     const pair = activePairs.get(socket.id);
     if (!pair) return;
@@ -463,7 +480,8 @@ io.on('connection', (socket) => {
     }
 
     lastMessageTime.set(socket.id, now);
-    const msgObj = { text: check.text, ts: now };
+    const msgId = `m_${now}_${Math.random().toString(36).slice(2, 7)}`;
+    const msgObj = { id: msgId, text: check.text, ts: now };
 
     // Deliver immediately to partner & echo confirmation to sender (never stored!)
     socket.emit('message_sent', msgObj);
