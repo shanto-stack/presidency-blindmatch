@@ -165,7 +165,30 @@
           Meet someone completely random for a quiet, traceless text chat. No images, no phone numbers, no history — just two strangers talking.
         </p>
 
-        <button id="startBtn" class="primary-btn" type="button">
+        <div class="entry-gate" id="entryGate">
+          <p class="gender-label" data-i18n="genderLabel">Are you male or female?</p>
+          <div class="gender-group" role="radiogroup" aria-label="Gender selection">
+            <button type="button" class="gender-btn" data-gender="male" aria-pressed="false">
+              <span aria-hidden="true">👦</span>
+              <span data-i18n="genderMale">Male</span>
+            </button>
+            <button type="button" class="gender-btn" data-gender="female" aria-pressed="false">
+              <span aria-hidden="true">👧</span>
+              <span data-i18n="genderFemale">Female</span>
+            </button>
+          </div>
+
+          <label class="age-check" for="ageConfirm">
+            <input type="checkbox" id="ageConfirm" />
+            <span data-i18n="ageLabel">I confirm that I am 18 years or older.</span>
+          </label>
+
+          <p id="entryHint" class="entry-hint" data-i18n="entryHint">
+            Select male or female and check 18+ to enter.
+          </p>
+        </div>
+
+        <button id="startBtn" class="primary-btn hidden" type="button" disabled>
           <span data-i18n="startBtn">Start Blind Chat</span>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="5" y1="12" x2="19" y2="12"></line>

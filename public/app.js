@@ -9,6 +9,11 @@
       badge: 'Anonymous • Text Only • Zero Login',
       heroTitle: 'Presidency Blindmatch',
       heroSub: 'Meet someone completely random for a quiet, traceless text chat. No images, no phone numbers, no history — just two strangers talking.',
+      genderLabel: 'Are you male or female?',
+      genderMale: 'Male',
+      genderFemale: 'Female',
+      ageLabel: 'I confirm that I am 18 years or older.',
+      entryHint: 'Select male or female and check 18+ to enter.',
       startBtn: 'Start Blind Chat',
       rule1: 'Text-only timepass',
       rule2: 'No numbers or links',
@@ -46,6 +51,11 @@
       badge: 'অ্যানোনিমাস • শুধু টেক্সট • জিরো লগইন',
       heroTitle: 'প্রেসিডেন্সি ব্লাইন্ড ম্যাচ',
       heroSub: 'সম্পূর্ণ অচেনা একজন মানুষের সাথে নিরিবিলি আড্ডা। কোনো ছবি, ফোন নম্বর বা হিস্ট্রি নেই—শুধু দুজন স্ট্রেঞ্জারের কথা।',
+      genderLabel: 'তুমি ছেলে না মেয়ে?',
+      genderMale: 'ছেলে',
+      genderFemale: 'মেয়ে',
+      ageLabel: 'হ্যাঁ, আমার বয়স ১৮ বছর বা তার বেশি।',
+      entryHint: 'প্রবেশ করতে ছেলে বা মেয়ে সিলেক্ট করো এবং ১৮+ বয়সের ঘরে টিক চিহ্ন দাও।',
       startBtn: 'আড্ডা শুরু করুন',
       rule1: 'শুধুই টেক্সট আড্ডা',
       rule2: 'নম্বর বা লিংক নিষেধ',
@@ -82,6 +92,7 @@
   let lang = localStorage.getItem('pbm_lang') === 'bn' ? 'bn' : 'en';
   let soundOn = true;
   let state = 'landing'; // landing | waiting | connected | ended
+  let selectedGender = null; // 'male' | 'female'
   let typingTimeout = null;
   let toastTimeout = null;
   let audioCtx = null;
@@ -94,6 +105,9 @@
   const soundOnIcon = document.getElementById('soundOnIcon');
   const soundOffIcon = document.getElementById('soundOffIcon');
   const langToggle = document.getElementById('langToggle');
+  const genderBtns = document.querySelectorAll('.gender-btn');
+  const ageConfirm = document.getElementById('ageConfirm');
+  const entryHint = document.getElementById('entryHint');
   const startBtn = document.getElementById('startBtn');
   const statusDot = document.getElementById('statusDot');
   const statusText = document.getElementById('statusText');
@@ -204,6 +218,7 @@
   }
 
   function enterChatAndMatch() {
+    if (!selectedGender || !ageConfirm.checked) return;
     document.body.classList.add('in-chat');
     landingView.classList.add('hidden');
     chatView.classList.remove('hidden');
@@ -212,7 +227,14 @@
     updateStatusBar();
     skipBtn.textContent = t('next');
     setChatEnabled(false);
-    socket.emit('find_stranger');
+    socket.emit('find_stranger', { gender: selectedGender, ageVerified: true });
+  }
+
+  function updateEntryGate() {
+    const canEnter = Boolean(selectedGender && ageConfirm.checked);
+    startBtn.disabled = !canEnter;
+    startBtn.classList.toggle('hidden', !canEnter);
+    entryHint.classList.toggle('hidden', canEnter);
   }
 
   // Block image/file pasting & dropping — strictly text-only!
@@ -245,7 +267,26 @@
     soundOffIcon.classList.toggle('hidden', soundOn);
   });
 
+  genderBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      genderBtns.forEach((b) => {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+      selectedGender = btn.dataset.gender;
+      playChime(500, 0.06);
+      updateEntryGate();
+    });
+  });
+
+  ageConfirm.addEventListener('change', () => {
+    updateEntryGate();
+  });
+
   startBtn.addEventListener('click', () => {
+    if (!selectedGender || !ageConfirm.checked) return;
     playChime(560, 0.1);
     enterChatAndMatch();
   });
@@ -365,5 +406,15 @@
     showWarning(t('warnTempBan'));
   });
 
+  socket.on('entry_required', () => {
+    document.body.classList.remove('in-chat');
+    clearConversation();
+    state = 'landing';
+    chatView.classList.add('hidden');
+    landingView.classList.remove('hidden');
+    updateEntryGate();
+  });
+
   applyLang();
+  updateEntryGate();
 })();
