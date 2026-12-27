@@ -19,6 +19,11 @@
       rule2: 'No numbers or links',
       rule3: 'Vanishes when you leave',
       waitingStatus: 'Looking for a stranger...',
+      waitingPanelTitle: 'Searching for a stranger...',
+      waitingPanelSub: 'Hang tight! As soon as someone else joins, your chat will start automatically.',
+      icebreakerLabel: 'Conversation starter',
+      badgeMale: '👦 Male • 18+',
+      badgeFemale: '👧 Female • 18+',
       connectedStatus: 'Connected with a stranger',
       endedStatus: 'Chat ended',
       report: 'Report',
@@ -61,6 +66,11 @@
       rule2: 'নম্বর বা লিংক নিষেধ',
       rule3: 'বের হলেই সব মুছে যাবে',
       waitingStatus: 'একজন স্ট্রেঞ্জার খোঁজা হচ্ছে...',
+      waitingPanelTitle: 'একজন স্ট্রেঞ্জার খোঁজা হচ্ছে...',
+      waitingPanelSub: 'একটু অপেক্ষা করো! আরেকজন জয়েন করলেই সাথে সাথে তোমাদের চ্যাট শুরু হয়ে যাবে।',
+      icebreakerLabel: 'কথা শুরুর আইডিয়া',
+      badgeMale: '👦 ছেলে • ১৮+',
+      badgeFemale: '👧 মেয়ে • ১৮+',
       connectedStatus: 'একজন স্ট্রেঞ্জারের সাথে যুক্ত আছেন',
       endedStatus: 'চ্যাট শেষ হয়েছে',
       report: 'রিপোর্ট',
@@ -89,6 +99,25 @@
     }
   };
 
+  const ICEBREAKERS = {
+    en: [
+      '"Hi! What’s on your mind today?"',
+      '"Late night scrolling or just bored?"',
+      '"If you could travel anywhere right now, where?"',
+      '"Tea or coffee — and why?"',
+      '"What song is stuck in your head lately?"'
+    ],
+    bn: [
+      '"হাই! আজকে মন-মেজাজ কেমন?"',
+      '"ঘুম আসছে না নাকি এমনিতেই বোরড লাগছে?"',
+      '"চা নাকি কফি—কোনটা বেশি পছন্দ?"',
+      '"এখন কোন গানটা বারবার শুনছো?"',
+      '"আজকের দিনটা কেমন কাটলো?"'
+    ]
+  };
+  let iceIdx = 0;
+  let iceTimer = null;
+
   let lang = localStorage.getItem('pbm_lang') === 'bn' ? 'bn' : 'en';
   let soundOn = true;
   let state = 'landing'; // landing | waiting | connected | ended
@@ -114,6 +143,10 @@
   const reportBtn = document.getElementById('reportBtn');
   const stopBtn = document.getElementById('stopBtn');
   const messagesEl = document.getElementById('messages');
+  const waitingPanel = document.getElementById('waitingPanel');
+  const waitingOnlineCount = document.getElementById('waitingOnlineCount');
+  const myGenderBadge = document.getElementById('myGenderBadge');
+  const icebreakerText = document.getElementById('icebreakerText');
   const typingIndicator = document.getElementById('typingIndicator');
   const warningToast = document.getElementById('warningToast');
   const chatForm = document.getElementById('chatForm');
@@ -138,7 +171,40 @@
     });
     langToggle.textContent = t('langBtn');
     skipBtn.textContent = state === 'ended' ? t('newChat') : t('next');
+    updateGenderBadge();
+    updateIcebreaker();
     updateStatusBar();
+  }
+
+  function updateGenderBadge() {
+    if (!myGenderBadge) return;
+    if (selectedGender === 'male') myGenderBadge.textContent = t('badgeMale');
+    else if (selectedGender === 'female') myGenderBadge.textContent = t('badgeFemale');
+    else myGenderBadge.textContent = '18+';
+  }
+
+  function updateIcebreaker() {
+    if (!icebreakerText) return;
+    const list = ICEBREAKERS[lang] || ICEBREAKERS.en;
+    icebreakerText.textContent = list[iceIdx % list.length];
+  }
+
+  function showWaitingView(show) {
+    if (!waitingPanel) return;
+    waitingPanel.classList.toggle('hidden', !show);
+    messagesEl.classList.toggle('hidden', show);
+    if (show) {
+      updateGenderBadge();
+      updateIcebreaker();
+      clearInterval(iceTimer);
+      iceTimer = setInterval(() => {
+        iceIdx = (iceIdx + 1) % (ICEBREAKERS[lang] || ICEBREAKERS.en).length;
+        updateIcebreaker();
+      }, 4200);
+    } else {
+      clearInterval(iceTimer);
+      iceTimer = null;
+    }
   }
 
   function updateStatusBar() {
@@ -224,6 +290,7 @@
     chatView.classList.remove('hidden');
     clearConversation();
     state = 'waiting';
+    showWaitingView(true);
     updateStatusBar();
     skipBtn.textContent = t('next');
     setChatEnabled(false);
@@ -294,6 +361,7 @@
   skipBtn.addEventListener('click', () => {
     clearConversation();
     state = 'waiting';
+    showWaitingView(true);
     updateStatusBar();
     skipBtn.textContent = t('next');
     setChatEnabled(false);
@@ -302,6 +370,7 @@
 
   stopBtn.addEventListener('click', () => {
     document.body.classList.remove('in-chat');
+    showWaitingView(false);
     socket.emit('stop_chat');
     clearConversation();
     state = 'landing';
@@ -337,17 +406,19 @@
   // Socket.io listeners
   socket.on('online_count', (n) => {
     onlineCount.textContent = String(n);
+    if (waitingOnlineCount) waitingOnlineCount.textContent = String(n);
   });
 
   socket.on('waiting', () => {
     state = 'waiting';
+    showWaitingView(true);
     updateStatusBar();
     setChatEnabled(false);
-    addSystemMessage(t('sysWaiting'));
   });
 
   socket.on('matched', () => {
     clearConversation();
+    showWaitingView(false);
     state = 'connected';
     updateStatusBar();
     skipBtn.textContent = t('next');
@@ -383,6 +454,7 @@
 
   socket.on('partner_disconnected', ({ reason }) => {
     state = 'ended';
+    showWaitingView(false);
     typingIndicator.classList.add('hidden');
     setChatEnabled(false);
     updateStatusBar();
@@ -392,6 +464,7 @@
 
   socket.on('report_confirmed', () => {
     clearConversation();
+    showWaitingView(false);
     state = 'ended';
     setChatEnabled(false);
     updateStatusBar();
@@ -401,6 +474,7 @@
 
   socket.on('blocked_notice', () => {
     state = 'ended';
+    showWaitingView(false);
     setChatEnabled(false);
     updateStatusBar();
     showWarning(t('warnTempBan'));
@@ -408,6 +482,7 @@
 
   socket.on('entry_required', () => {
     document.body.classList.remove('in-chat');
+    showWaitingView(false);
     clearConversation();
     state = 'landing';
     chatView.classList.add('hidden');

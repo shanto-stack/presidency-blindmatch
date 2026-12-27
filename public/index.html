@@ -230,6 +230,34 @@
       <!-- Messages Feed -->
       <div id="messages" class="messages" role="log" aria-live="polite"></div>
 
+      <!-- Animated Waiting / Searching Panel (shown while looking for a stranger) -->
+      <div id="waitingPanel" class="waiting-panel hidden" aria-live="polite">
+        <div class="radar-wrap" aria-hidden="true">
+          <span class="radar-ring r1"></span>
+          <span class="radar-ring r2"></span>
+          <span class="radar-ring r3"></span>
+          <div class="radar-core">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+        </div>
+        <h3 class="waiting-title" data-i18n="waitingPanelTitle">Searching for a stranger...</h3>
+        <p class="waiting-sub" data-i18n="waitingPanelSub">Hang tight! As soon as someone else joins, your chat will start automatically.</p>
+        <div class="waiting-meta">
+          <span id="myGenderBadge" class="meta-pill">18+</span>
+          <span class="meta-pill online-meta">
+            <span class="live-dot"></span>
+            <span id="waitingOnlineCount">1</span>
+            <span data-i18n="online">online</span>
+          </span>
+        </div>
+        <div class="icebreaker-box">
+          <span class="ice-label" data-i18n="icebreakerLabel">Conversation starter</span>
+          <p id="icebreakerText" class="ice-text">"Hi! What's on your mind today?"</p>
+        </div>
+      </div>
+
       <!-- Typing Indicator -->
       <div id="typingIndicator" class="typing-row hidden">
         <span data-i18n="strangerTyping">Stranger is typing</span>
