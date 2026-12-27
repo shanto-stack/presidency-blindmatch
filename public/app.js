@@ -929,10 +929,8 @@
   applyLang();
   updateEntryGate();
 
-  // Register PWA Service Worker for app install & APK packaging
+  // Register PWA Service Worker immediately for app install & PWABuilder detection
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
-    });
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 })();
