@@ -41,21 +41,27 @@ html, body {
   filter: blur(110px);
   pointer-events: none;
   z-index: 0;
-  opacity: 0.45;
+  opacity: 0.58;
+  animation: ambientBreath 9s ease-in-out infinite alternate;
 }
 .ambient-a {
-  width: 520px;
-  height: 520px;
+  width: 540px;
+  height: 540px;
   top: -120px;
   left: -120px;
-  background: radial-gradient(circle, rgba(229, 184, 105, 0.38), transparent 70%);
+  background: radial-gradient(circle, rgba(229, 184, 105, 0.48), transparent 70%);
 }
 .ambient-b {
-  width: 560px;
-  height: 560px;
+  width: 580px;
+  height: 580px;
   bottom: -160px;
   right: -120px;
-  background: radial-gradient(circle, rgba(79, 118, 224, 0.36), transparent 70%);
+  background: radial-gradient(circle, rgba(79, 118, 224, 0.46), transparent 70%);
+  animation-delay: 2.5s;
+}
+@keyframes ambientBreath {
+  0% { transform: scale(1) translate(0, 0); opacity: 0.48; }
+  100% { transform: scale(1.1) translate(16px, -12px); opacity: 0.72; }
 }
 
 /* Atmospheric Stranger-Meet Background Artwork */
@@ -202,14 +208,93 @@ body.in-chat .hero-scene {
 }
 
 @media (max-width: 1020px) {
-  .stranger { width: 170px; opacity: 0.55; }
-  .stranger-left { left: -12px; }
-  .stranger-right { right: -12px; }
-  .floating-bubble { font-size: 0.72rem; padding: 6px 10px; }
-  .stranger-left .b1 { top: -54px; left: 24px; }
-  .stranger-left .b2, .stranger-right .b2 { display: none; }
+  .stranger {
+    width: 195px;
+    bottom: -10px;
+    opacity: 0.85;
+  }
+  .stranger-left { left: -14px; }
+  .stranger-right { right: -14px; }
+  .floating-bubble {
+    font-size: 0.76rem;
+    padding: 7px 12px;
+  }
+  .stranger-left .b1 { top: -64px; left: 26px; }
+  .stranger-right .b1 { top: -64px; right: 26px; }
+  .stranger-left .b2, .stranger-right .b2 {
+    top: -22px;
+    font-size: 0.72rem;
+    padding: 5px 10px;
+  }
+  .stranger-left .b2 { left: 66px; }
+  .stranger-right .b2 { right: 66px; }
   .stranger-left .b3, .stranger-right .b3 { display: none; }
-  .stranger-right .b1 { top: -54px; right: 24px; }
+}
+
+/* Mobile-first responsive hero layout so silhouettes + bubbles shine on phones */
+@media (max-width: 640px) {
+  .hero-scene {
+    opacity: 1;
+  }
+  body.in-chat .hero-scene .floating-bubble {
+    opacity: 0 !important;
+  }
+  .signal-bridge {
+    opacity: 0.9;
+  }
+  .stranger {
+    width: 152px;
+    bottom: -18px;
+    opacity: 0.92;
+    animation: none;
+    transform: none;
+  }
+  .stranger .person-svg {
+    animation: floatSlow 7s ease-in-out infinite;
+  }
+  .stranger-right .person-svg {
+    animation-direction: reverse;
+    animation-duration: 7.6s;
+  }
+  .stranger-left { left: -20px; }
+  .stranger-right { right: -20px; }
+
+  /* Pin readable chat bubbles near upper side gaps above the card */
+  .stranger-left .b1,
+  .stranger-right .b1 {
+    position: fixed;
+    top: 66px;
+    font-size: 0.72rem;
+    padding: 6px 11px;
+    z-index: 1;
+    animation: bubbleDrift 4.8s ease-in-out infinite;
+  }
+  .stranger-left .b1 {
+    left: 12px;
+    box-shadow: 0 8px 24px rgba(229, 184, 105, 0.28);
+  }
+  .stranger-right .b1 {
+    right: 12px;
+    animation-delay: 1.2s;
+    box-shadow: 0 8px 24px rgba(110, 142, 251, 0.3);
+  }
+  .stranger-left .b2,
+  .stranger-right .b2 {
+    display: none;
+  }
+  /* Show typing dots subtly above each phone silhouette */
+  .stranger-left .b3,
+  .stranger-right .b3 {
+    display: inline-flex;
+    top: -12px;
+    padding: 7px 11px;
+    transform: scale(0.88);
+  }
+  .stranger-left .b3 { left: 46px; }
+  .stranger-right .b3 { right: 46px; }
+
+  .ambient-a { width: 320px; height: 320px; top: -80px; left: -90px; opacity: 0.65; }
+  .ambient-b { width: 340px; height: 340px; bottom: -90px; right: -90px; opacity: 0.65; }
 }
 
 .hidden {
@@ -332,6 +417,8 @@ body.in-chat .hero-scene {
 /* Landing View */
 .landing-view {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -339,16 +426,26 @@ body.in-chat .hero-scene {
 }
 
 .landing-card {
+  position: relative;
   width: 100%;
   max-width: 540px;
   text-align: center;
   padding: 36px 32px 30px;
   border-radius: 26px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: linear-gradient(
+    145deg,
+    rgba(24, 21, 28, 0.72),
+    rgba(13, 17, 26, 0.74) 55%,
+    rgba(16, 22, 38, 0.74)
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    -14px 0 42px -28px rgba(229, 184, 105, 0.35),
+    14px 0 42px -28px rgba(110, 142, 251, 0.35);
 }
 
 .badge {
@@ -979,8 +1076,11 @@ body.in-chat .hero-scene {
   .app-shell { padding: 8px; }
   .topbar { padding: 8px 11px; margin-bottom: 8px; }
   .online-label { display: none; }
-  .landing-card { padding: 32px 20px 28px; }
-  .rules-grid { gap: 8px; }
+  .landing-view { padding: 48px 2px 72px; align-items: flex-start; }
+  .landing-card { padding: 26px 18px 22px; border-radius: 22px; }
+  .hero-title { font-size: 1.75rem; }
+  .hero-sub { font-size: 0.9rem; margin-bottom: 18px; }
+  .rules-grid { gap: 8px; margin-top: 22px; padding-top: 16px; }
   .msg-row { max-width: 86%; }
   .skip-btn { padding: 0 12px; }
 }
