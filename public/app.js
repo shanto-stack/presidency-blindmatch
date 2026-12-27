@@ -30,11 +30,12 @@
       badge: 'Anonymous • Text Only • Zero Login',
       heroTitle: 'Presidency Blindmatch',
       heroSub: 'Meet someone completely random for a quiet, traceless text chat. No images, no phone numbers, no history — just two strangers talking.',
-      genderLabel: 'Are you male or female?',
+      genderLabel: 'Choose how you appear',
       genderMale: 'Male',
       genderFemale: 'Female',
+      genderStranger: 'Stranger',
       ageLabel: 'I confirm that I am 18 years or older.',
-      entryHint: 'Select male or female and check 18+ to enter.',
+      entryHint: 'Choose an option and check 18+ to enter.',
       startBtn: 'Start Blind Chat',
       rule1: 'Text-only timepass',
       rule2: 'No numbers or links',
@@ -45,8 +46,10 @@
       icebreakerLabel: 'Conversation starter',
       badgeMale: '👦 Male • 18+',
       badgeFemale: '👧 Female • 18+',
+      badgeStranger: '🎭 Stranger • 18+',
       partnerMale: '👦 Male',
       partnerFemale: '👧 Female',
+      partnerStranger: '🎭 Stranger',
       connectedStatus: 'Connected with a stranger',
       endedStatus: 'Chat ended',
       report: 'Report',
@@ -63,6 +66,7 @@
       sysMatched: 'You are now connected to a random stranger. Say hi!',
       sysMatchedMale: 'Connected with a Male stranger. Say hi!',
       sysMatchedFemale: 'Connected with a Female stranger. Say hi!',
+      sysMatchedStranger: 'Connected with a Stranger (identity hidden). Say hi!',
       sysPartnerLeft: 'Stranger has disconnected.',
       sysPartnerSkipped: 'Stranger skipped to someone else.',
       sysYouEnded: 'You ended the conversation. All messages are gone.',
@@ -100,11 +104,12 @@
       badge: 'অ্যানোনিমাস • শুধু টেক্সট • জিরো লগইন',
       heroTitle: 'প্রেসিডেন্সি ব্লাইন্ড ম্যাচ',
       heroSub: 'সম্পূর্ণ অচেনা একজন মানুষের সাথে নিরিবিলি আড্ডা। কোনো ছবি, ফোন নম্বর বা হিস্ট্রি নেই—শুধু দুজন স্ট্রেঞ্জারের কথা।',
-      genderLabel: 'তুমি ছেলে না মেয়ে?',
+      genderLabel: 'কীভাবে প্রবেশ করতে চাও?',
       genderMale: 'ছেলে',
       genderFemale: 'মেয়ে',
+      genderStranger: 'স্ট্রেঞ্জার',
       ageLabel: 'হ্যাঁ, আমার বয়স ১৮ বছর বা তার বেশি।',
-      entryHint: 'প্রবেশ করতে ছেলে বা মেয়ে সিলেক্ট করো এবং ১৮+ বয়সের ঘরে টিক চিহ্ন দাও।',
+      entryHint: 'যেকোনো একটি অপশন সিলেক্ট করো এবং ১৮+ বয়সের ঘরে টিক চিহ্ন দাও।',
       startBtn: 'আড্ডা শুরু করুন',
       rule1: 'শুধুই টেক্সট আড্ডা',
       rule2: 'নম্বর বা লিংক নিষেধ',
@@ -115,8 +120,10 @@
       icebreakerLabel: 'কথা শুরুর আইডিয়া',
       badgeMale: '👦 ছেলে • ১৮+',
       badgeFemale: '👧 মেয়ে • ১৮+',
+      badgeStranger: '🎭 স্ট্রেঞ্জার • ১৮+',
       partnerMale: '👦 ছেলে',
       partnerFemale: '👧 মেয়ে',
+      partnerStranger: '🎭 স্ট্রেঞ্জার',
       connectedStatus: 'একজন স্ট্রেঞ্জারের সাথে যুক্ত আছেন',
       endedStatus: 'চ্যাট শেষ হয়েছে',
       report: 'রিপোর্ট',
@@ -133,6 +140,7 @@
       sysMatched: 'একজন অচেনা স্ট্রেঞ্জারের সাথে যুক্ত হয়েছেন। হ্যালো বলুন!',
       sysMatchedMale: 'একজন ছেলে স্ট্রেঞ্জারের সাথে যুক্ত হয়েছেন। হ্যালো বলুন!',
       sysMatchedFemale: 'একজন মেয়ে স্ট্রেঞ্জারের সাথে যুক্ত হয়েছেন। হ্যালো বলুন!',
+      sysMatchedStranger: 'একজন স্ট্রেঞ্জারের সাথে যুক্ত হয়েছেন (পরিচয় গোপন)। হ্যালো বলুন!',
       sysPartnerLeft: 'স্ট্রেঞ্জার চ্যাট থেকে বেরিয়ে গেছেন।',
       sysPartnerSkipped: 'স্ট্রেঞ্জার অন্য কারও সাথে চলে গেছেন।',
       sysYouEnded: 'আপনি চ্যাট শেষ করেছেন। সব মেসেজ মুছে গেছে।',
@@ -322,7 +330,7 @@
       const info = document.createElement('div');
       info.className = 'contact-info';
       const icon = document.createElement('span');
-      icon.textContent = c.gender === 'female' ? '👧' : c.gender === 'male' ? '👦' : '🧑';
+      icon.textContent = c.gender === 'female' ? '👧' : c.gender === 'male' ? '👦' : '🎭';
 
       const meta = document.createElement('div');
       const name = document.createElement('div');
@@ -399,12 +407,16 @@
 
   function updatePartnerBadge() {
     if (!partnerGenderBadge) return;
-    const show = state === 'connected' && (partnerGender === 'male' || partnerGender === 'female');
+    const show = state === 'connected' && (partnerGender === 'male' || partnerGender === 'female' || partnerGender === 'stranger');
     partnerGenderBadge.classList.toggle('hidden', !show);
-    partnerGenderBadge.classList.remove('male', 'female');
+    partnerGenderBadge.classList.remove('male', 'female', 'stranger');
     if (show) {
       partnerGenderBadge.classList.add(partnerGender);
-      partnerGenderBadge.textContent = partnerGender === 'male' ? t('partnerMale') : t('partnerFemale');
+      partnerGenderBadge.textContent = partnerGender === 'male'
+        ? t('partnerMale')
+        : partnerGender === 'female'
+          ? t('partnerFemale')
+          : t('partnerStranger');
     }
   }
 
@@ -412,6 +424,7 @@
     if (!myGenderBadge) return;
     if (selectedGender === 'male') myGenderBadge.textContent = t('badgeMale');
     else if (selectedGender === 'female') myGenderBadge.textContent = t('badgeFemale');
+    else if (selectedGender === 'stranger') myGenderBadge.textContent = t('badgeStranger');
     else myGenderBadge.textContent = '18+';
   }
 
@@ -687,7 +700,7 @@
 
   socket.on('matched', (data = {}) => {
     clearConversation();
-    partnerGender = data && (data.partnerGender === 'male' || data.partnerGender === 'female')
+    partnerGender = data && (data.partnerGender === 'male' || data.partnerGender === 'female' || data.partnerGender === 'stranger')
       ? data.partnerGender
       : null;
     showWaitingView(false);
@@ -699,7 +712,9 @@
       ? 'sysMatchedMale'
       : partnerGender === 'female'
         ? 'sysMatchedFemale'
-        : 'sysMatched';
+        : partnerGender === 'stranger'
+          ? 'sysMatchedStranger'
+          : 'sysMatched';
     addSystemMessage(t(welcomeKey), true);
     playChime(740, 0.16);
   });
