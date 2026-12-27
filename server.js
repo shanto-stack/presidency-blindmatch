@@ -57,6 +57,10 @@ app.get('/health', (_req, res) => {
 const waitingQueue = [];      // array of socket ids
 const activePairs = new Map(); // socketId -> { roomId, partnerId }
 const userMeta = new Map();    // socketId -> { gender: 'male' | 'female', ageVerified: true }
+const socketToUid = new Map(); // socketId -> persistent anonymous userId
+const uidToSockets = new Map(); // userId -> Set<socketId>
+const roomStats = new Map();   // roomId -> { msgCount, unlocked, saveRequests: Set<socketId> }
+const userWatchers = new Map(); // targetUid -> Set<watcherUid> (who saved targetUid)
 const recentSkips = new Map(); // socketId -> Set of recently skipped partnerIds
 const lastMessageTime = new Map(); // socketId -> timestamp (anti-spam)
 const blockedIds = new Map();  // socketId -> Set of blocked partnerIds
@@ -148,6 +152,7 @@ function leaveCurrentPair(socket, notifyReason = 'partner_left') {
   const { roomId, partnerId } = pair;
   activePairs.delete(socket.id);
   activePairs.delete(partnerId);
+  roomStats.delete(roomId);
 
   socket.leave(roomId);
   const partnerSocket = io.sockets.sockets.get(partnerId);
@@ -207,12 +212,73 @@ function tryMatch(socket) {
 
   activePairs.set(socket.id, { roomId, partnerId });
   activePairs.set(partnerId, { roomId, partnerId: socket.id });
+  roomStats.set(roomId, { msgCount: 0, unlocked: false, saveRequests: new Set() });
 
   const myMeta = userMeta.get(socket.id) || {};
   const partnerMeta = userMeta.get(partnerId) || {};
 
   socket.emit('matched', { partnerGender: partnerMeta.gender || null });
   partner.emit('matched', { partnerGender: myMeta.gender || null });
+}
+
+function registerWatcher(watcherUid, targetUid) {
+  if (!watcherUid || !targetUid || watcherUid === targetUid) return;
+  if (!userWatchers.has(targetUid)) userWatchers.set(targetUid, new Set());
+  userWatchers.get(targetUid).add(watcherUid);
+}
+
+function unregisterWatcher(watcherUid, targetUid) {
+  const set = userWatchers.get(targetUid);
+  if (set) {
+    set.delete(watcherUid);
+    if (set.size === 0) userWatchers.delete(targetUid);
+  }
+}
+
+function notifyWatchersOnline(uid) {
+  const watchers = userWatchers.get(uid);
+  if (!watchers || watchers.size === 0) return;
+  // Determine gender if currently known
+  let gender = null;
+  const mySockets = uidToSockets.get(uid);
+  if (mySockets) {
+    for (const sid of mySockets) {
+      const m = userMeta.get(sid);
+      if (m && m.gender) { gender = m.gender; break; }
+    }
+  }
+  for (const watcherUid of watchers) {
+    const wSockets = uidToSockets.get(watcherUid);
+    if (!wSockets) continue;
+    for (const wsid of wSockets) {
+      const ws = io.sockets.sockets.get(wsid);
+      if (ws) ws.emit('saved_contact_online', { userId: uid, gender });
+    }
+  }
+}
+
+function notifyWatchersOffline(uid) {
+  const watchers = userWatchers.get(uid);
+  if (!watchers || watchers.size === 0) return;
+  for (const watcherUid of watchers) {
+    const wSockets = uidToSockets.get(watcherUid);
+    if (!wSockets) continue;
+    for (const wsid of wSockets) {
+      const ws = io.sockets.sockets.get(wsid);
+      if (ws) ws.emit('saved_contact_offline', { userId: uid });
+    }
+  }
+}
+
+function emitContactsStatus(socket, ids) {
+  if (!Array.isArray(ids)) return;
+  const onlineIds = [];
+  for (const id of ids.slice(0, 100)) {
+    if (typeof id === 'string' && uidToSockets.has(id) && uidToSockets.get(id).size > 0) {
+      onlineIds.push(id);
+    }
+  }
+  socket.emit('contacts_status', { onlineIds });
 }
 
 function markRecentSkip(aId, bId) {
@@ -226,7 +292,70 @@ function markRecentSkip(aId, bId) {
 }
 
 io.on('connection', (socket) => {
+  const authUid = socket.handshake && socket.handshake.auth && socket.handshake.auth.userId;
+  const uid = (typeof authUid === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(authUid))
+    ? authUid
+    : `u_${socket.id}`;
+  socketToUid.set(socket.id, uid);
+  const wasOffline = !uidToSockets.has(uid) || uidToSockets.get(uid).size === 0;
+  if (!uidToSockets.has(uid)) uidToSockets.set(uid, new Set());
+  uidToSockets.get(uid).add(socket.id);
+  if (wasOffline) notifyWatchersOnline(uid);
+
   broadcastOnlineCount();
+
+  socket.on('sync_contacts', (ids) => {
+    const myUid = socketToUid.get(socket.id);
+    if (!myUid || !Array.isArray(ids)) return;
+    for (const targetUid of ids.slice(0, 100)) {
+      if (typeof targetUid === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(targetUid)) {
+        registerWatcher(myUid, targetUid);
+      }
+    }
+    emitContactsStatus(socket, ids);
+  });
+
+  socket.on('remove_saved_contact', (targetUid) => {
+    const myUid = socketToUid.get(socket.id);
+    if (myUid && typeof targetUid === 'string') {
+      unregisterWatcher(myUid, targetUid);
+    }
+  });
+
+  socket.on('request_save_contact', () => {
+    const pair = activePairs.get(socket.id);
+    if (!pair) return;
+    const stats = roomStats.get(pair.roomId);
+    if (!stats || stats.msgCount < 10) return;
+
+    stats.saveRequests.add(socket.id);
+    const partner = io.sockets.sockets.get(pair.partnerId);
+    if (!partner) return;
+
+    // Mutual save: both agreed!
+    if (stats.saveRequests.has(pair.partnerId)) {
+      const myUid = socketToUid.get(socket.id);
+      const partnerUid = socketToUid.get(pair.partnerId);
+      const myMeta = userMeta.get(socket.id) || {};
+      const partnerMeta = userMeta.get(pair.partnerId) || {};
+      registerWatcher(myUid, partnerUid);
+      registerWatcher(partnerUid, myUid);
+      const savedAt = Date.now();
+      socket.emit('contact_saved', {
+        partnerUid,
+        partnerGender: partnerMeta.gender || null,
+        savedAt
+      });
+      partner.emit('contact_saved', {
+        partnerUid: myUid,
+        partnerGender: myMeta.gender || null,
+        savedAt
+      });
+    } else {
+      socket.emit('save_request_sent');
+      partner.emit('save_request_received');
+    }
+  });
 
   socket.on('find_stranger', (payload = {}) => {
     const ip = getClientIp(socket);
@@ -298,6 +427,17 @@ io.on('connection', (socket) => {
     if (partner) {
       partner.emit('message_received', msgObj);
     }
+
+    // Track message count in this room to unlock contact/conversation save at 10 messages
+    const stats = roomStats.get(pair.roomId);
+    if (stats) {
+      stats.msgCount += 1;
+      if (stats.msgCount >= 10 && !stats.unlocked) {
+        stats.unlocked = true;
+        socket.emit('save_unlocked', { count: stats.msgCount });
+        if (partner) partner.emit('save_unlocked', { count: stats.msgCount });
+      }
+    }
   });
 
   socket.on('report_partner', () => {
@@ -315,12 +455,22 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    const myUid = socketToUid.get(socket.id);
     removeFromQueue(socket.id);
     leaveCurrentPair(socket, 'partner_left');
     userMeta.delete(socket.id);
+    socketToUid.delete(socket.id);
     recentSkips.delete(socket.id);
     lastMessageTime.delete(socket.id);
     blockedIds.delete(socket.id);
+    if (myUid && uidToSockets.has(myUid)) {
+      const set = uidToSockets.get(myUid);
+      set.delete(socket.id);
+      if (set.size === 0) {
+        uidToSockets.delete(myUid);
+        notifyWatchersOffline(myUid);
+      }
+    }
     broadcastOnlineCount();
   });
 });
