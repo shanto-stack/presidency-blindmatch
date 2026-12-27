@@ -1312,7 +1312,7 @@ body.in-chat .hero-scene {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -1323,11 +1323,76 @@ body.in-chat .hero-scene {
   align-items: center;
   gap: 9px;
   min-width: 0;
+  flex: 1;
+}
+.contact-meta {
+  min-width: 0;
+  flex: 1;
+}
+.contact-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 .contact-name {
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rename-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+.rename-btn:hover {
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.06);
+}
+.rename-input {
+  width: 100%;
+  max-width: 150px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--accent);
+  background: #0f131d;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  outline: none;
+}
+.contact-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.chat-now-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 11px;
+  background: var(--live);
+  color: #061b12;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.chat-now-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.chat-now-btn:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  cursor: not-allowed;
 }
 .contact-state {
   font-size: 0.74rem;

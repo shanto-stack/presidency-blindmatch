@@ -317,16 +317,28 @@
     </section>
   </div>
 
-  <!-- Saved Contacts Modal -->
+  <!-- Saved Favorites Modal -->
   <div id="contactsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box contacts-modal-box">
       <div class="contacts-modal-head">
-        <h3 data-i18n="savedContactsTitle">Saved Contacts</h3>
+        <h3 data-i18n="savedContactsTitle">Favorites</h3>
         <button id="closeContactsBtn" class="subtle-btn" type="button" data-i18n="close">Close</button>
       </div>
-      <p class="contacts-sub" data-i18n="savedContactsSub">Get alerted on your device whenever a saved stranger comes back online.</p>
+      <p class="contacts-sub" data-i18n="savedContactsSub">Rename your favorites anytime and chat directly whenever they are online.</p>
       <button id="enableNotifBtn" class="notif-btn" type="button" data-i18n="enableNotif">🔔 Enable Mobile Notifications</button>
       <div id="contactsList" class="contacts-list"></div>
+    </div>
+  </div>
+
+  <!-- Incoming Direct Chat Invite Modal -->
+  <div id="inviteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 data-i18n="inviteTitle">Direct Chat Invite</h3>
+      <p id="inviteDesc">A saved favorite wants to chat with you now!</p>
+      <div class="modal-actions">
+        <button id="declineInviteBtn" class="subtle-btn" type="button" data-i18n="decline">Decline</button>
+        <button id="acceptInviteBtn" class="save-accent-btn" type="button" data-i18n="acceptChat">Chat Now</button>
+      </div>
     </div>
   </div>
 

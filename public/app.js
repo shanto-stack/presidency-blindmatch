@@ -86,16 +86,25 @@
       saveAcceptBtn: 'Save Back',
       saveRequestReceived: 'Stranger wants to save this contact!',
       saveRequestSent: 'Request sent! Waiting for stranger to accept...',
-      sysContactSaved: 'Contact saved! You will get alerted when they come online.',
-      savedContactsTitle: 'Saved Contacts',
-      savedContactsSub: 'Get alerted on your device whenever a saved stranger comes back online.',
-      savedContactsEmpty: 'No saved contacts yet. Chat 10+ messages to unlock saving!',
+      sysContactSaved: 'Saved to Favorites! You can rename them or chat again when online.',
+      savedContactsTitle: 'Favorites',
+      savedContactsSub: 'Rename your favorites anytime and chat directly whenever they are online.',
+      savedContactsEmpty: 'No favorites yet. Chat 10+ messages to save someone!',
       enableNotif: '🔔 Enable Mobile Notifications',
       notifEnabled: '✅ Mobile Notifications Enabled',
       notifBlocked: 'Notifications blocked in browser settings',
       contactOnlineNow: 'is online now!',
       onlineNowLabel: 'Online now',
       offlineLabel: 'Offline',
+      chatBtn: 'Chat',
+      renameTitle: 'Rename favorite',
+      inviteSentToast: 'Chat invite sent! Waiting for them to accept...',
+      inviteOfflineToast: 'This favorite is currently offline.',
+      inviteDeclinedToast: 'They are busy right now.',
+      inviteTitle: 'Direct Chat Invite',
+      inviteFromText: 'wants to chat with you right now!',
+      acceptChat: 'Chat Now',
+      decline: 'Decline',
       remove: 'Remove',
       close: 'Close',
       langBtn: 'বাংলা'
@@ -161,17 +170,26 @@
       saveAcceptBtn: 'তুমিও সেভ করো',
       saveRequestReceived: 'স্ট্রেঞ্জার তোমার কন্ট্যাক্ট সেভ করতে চায়!',
       saveRequestSent: 'রিকোয়েস্ট পাঠানো হয়েছে! অপরজনের সম্মতির অপেক্ষা...',
-      sysContactSaved: 'কন্ট্যাক্ট সেভ হয়েছে! সে আবার অনলাইনে এলে নোটিফিকেশন পাবে।',
-      savedContactsTitle: 'সেভ করা কন্ট্যাক্ট',
-      savedContactsSub: 'সেভ করা কেউ আবার অনলাইনে এলে তোমার ডিভাইসে নোটিফিকেশন যাবে।',
-      savedContactsEmpty: 'এখনো কোনো কন্ট্যাক্ট সেভ নেই। ১০টি মেসেজ হলেই সেভ অপশন আসবে!',
+      sysContactSaved: 'ফেভারিটে সেভ হয়েছে! চাইলে নাম বদলাতে বা অনলাইনে এলে সরাসরি চ্যাট করতে পারবে।',
+      savedContactsTitle: 'ফেভারিটস',
+      savedContactsSub: 'পছন্দমতো নাম সেভ করে রাখো এবং সে অনলাইনে এলে সরাসরি চ্যাট করো।',
+      savedContactsEmpty: 'এখনো কোনো ফেভারিট নেই। ১০টি মেসেজ হলেই সেভ অপশন আসবে!',
       enableNotif: '🔔 মোবাইল নোটিফিকেশন চালু করো',
       notifEnabled: '✅ মোবাইল নোটিফিকেশন চালু আছে',
       notifBlocked: 'ব্রাউজার সেটিংস থেকে নোটিফিকেশন ব্লক করা',
       contactOnlineNow: 'এখন অনলাইনে এসেছে!',
       onlineNowLabel: 'অনলাইনে আছে',
       offlineLabel: 'অফলাইন',
-      remove: 'মুছে ফেলো',
+      chatBtn: 'চ্যাট',
+      renameTitle: 'নাম পরিবর্তন করো',
+      inviteSentToast: 'চ্যাট রিকোয়েস্ট পাঠানো হয়েছে! অপরজনের সম্মতির অপেক্ষা...',
+      inviteOfflineToast: 'সে এখন অফলাইনে আছে।',
+      inviteDeclinedToast: 'সে এখন ব্যস্ত আছে।',
+      inviteTitle: 'সরাসরি চ্যাট রিকোয়েস্ট',
+      inviteFromText: 'তোমার সাথে এখনই চ্যাট করতে চায়!',
+      acceptChat: 'চ্যাট শুরু করো',
+      decline: 'বাদ দাও',
+      remove: 'রিমুভ',
       close: 'বন্ধ',
       langBtn: 'EN'
     }
@@ -247,6 +265,11 @@
   const saveContactBtn = document.getElementById('saveContactBtn');
   const saveChatTxtBtn = document.getElementById('saveChatTxtBtn');
   const onlineAlertToast = document.getElementById('onlineAlertToast');
+  const inviteModal = document.getElementById('inviteModal');
+  const inviteDesc = document.getElementById('inviteDesc');
+  const acceptInviteBtn = document.getElementById('acceptInviteBtn');
+  const declineInviteBtn = document.getElementById('declineInviteBtn');
+  let pendingInviteFromUid = null;
 
   let sessionTranscript = [];
   let onlineContactIds = new Set();
@@ -461,16 +484,74 @@
       icon.textContent = c.gender === 'female' ? '👧' : c.gender === 'male' ? '👦' : '🎭';
 
       const meta = document.createElement('div');
+      meta.className = 'contact-meta';
+
+      const nameRow = document.createElement('div');
+      nameRow.className = 'contact-name-row';
       const name = document.createElement('div');
       name.className = 'contact-name';
       name.textContent = c.name;
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'rename-btn';
+      editBtn.title = t('renameTitle');
+      editBtn.textContent = '✏️';
+      editBtn.addEventListener('click', () => {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'rename-input';
+        input.maxLength = 24;
+        input.value = c.name;
+        const commitRename = () => {
+          const val = input.value.trim();
+          if (val) {
+            const updated = loadSavedContacts().map(x => x.userId === c.userId ? { ...x, name: val } : x);
+            storeSavedContacts(updated);
+          }
+          renderSavedContacts();
+        };
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') commitRename();
+          if (e.key === 'Escape') renderSavedContacts();
+        });
+        input.addEventListener('blur', commitRename);
+        nameRow.innerHTML = '';
+        nameRow.appendChild(input);
+        input.focus();
+        input.select();
+      });
+
+      nameRow.appendChild(name);
+      nameRow.appendChild(editBtn);
+
       const st = document.createElement('div');
       st.className = 'contact-state' + (isOnline ? ' online' : '');
       st.textContent = isOnline ? `● ${t('onlineNowLabel')}` : `○ ${t('offlineLabel')}`;
-      meta.appendChild(name);
+      meta.appendChild(nameRow);
       meta.appendChild(st);
       info.appendChild(icon);
       info.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'contact-actions';
+
+      const chatBtn = document.createElement('button');
+      chatBtn.type = 'button';
+      chatBtn.className = 'chat-now-btn';
+      chatBtn.textContent = t('chatBtn');
+      chatBtn.disabled = !isOnline;
+      chatBtn.addEventListener('click', () => {
+        if (!isOnline) return;
+        socket.emit('invite_saved_contact', { targetUid: c.userId, gender: selectedGender || 'stranger' });
+        contactsModal.classList.add('hidden');
+        if (onlineAlertToast) {
+          onlineAlertToast.textContent = `💬 ${t('inviteSentToast')}`;
+          onlineAlertToast.classList.remove('hidden');
+          clearTimeout(alertToastTimer);
+          alertToastTimer = setTimeout(() => onlineAlertToast.classList.add('hidden'), 4200);
+        }
+      });
 
       const rmBtn = document.createElement('button');
       rmBtn.type = 'button';
@@ -485,8 +566,10 @@
         renderSavedContacts();
       });
 
+      actions.appendChild(chatBtn);
+      actions.appendChild(rmBtn);
       row.appendChild(info);
-      row.appendChild(rmBtn);
+      row.appendChild(actions);
       contactsList.appendChild(row);
     });
   }
@@ -845,6 +928,27 @@
   if (saveChatTxtBtn) {
     saveChatTxtBtn.addEventListener('click', downloadTranscript);
   }
+  if (acceptInviteBtn) {
+    acceptInviteBtn.addEventListener('click', () => {
+      if (!pendingInviteFromUid) return;
+      const fromUid = pendingInviteFromUid;
+      pendingInviteFromUid = null;
+      inviteModal.classList.add('hidden');
+      document.body.classList.add('in-chat');
+      landingView.classList.add('hidden');
+      chatView.classList.remove('hidden');
+      socket.emit('accept_direct_invite', { fromUid, gender: selectedGender || 'stranger' });
+    });
+  }
+  if (declineInviteBtn) {
+    declineInviteBtn.addEventListener('click', () => {
+      if (pendingInviteFromUid) {
+        socket.emit('decline_direct_invite', { fromUid: pendingInviteFromUid });
+        pendingInviteFromUid = null;
+      }
+      inviteModal.classList.add('hidden');
+    });
+  }
 
   // Typing indicator emitter
   msgInput.addEventListener('input', () => {
@@ -883,6 +987,9 @@
     partnerGender = data && (data.partnerGender === 'male' || data.partnerGender === 'female' || data.partnerGender === 'stranger')
       ? data.partnerGender
       : null;
+    document.body.classList.add('in-chat');
+    landingView.classList.add('hidden');
+    chatView.classList.remove('hidden');
     showWaitingView(false);
     state = 'connected';
     updateStatusBar();
@@ -960,12 +1067,12 @@
     if (!partnerUid) return;
     const list = loadSavedContacts();
     if (!list.some(c => c.userId === partnerUid)) {
-      const idx = list.length + 1;
+      const sameGenderCount = list.filter(c => (c.gender || null) === (pGender || null)).length + 1;
       const gLabel = pGender === 'female' ? 'Female' : pGender === 'male' ? 'Male' : 'Stranger';
       list.push({
         userId: partnerUid,
         gender: pGender || null,
-        name: `${gLabel} #${idx}`,
+        name: `${gLabel} ${sameGenderCount}`,
         savedAt: savedAt || Date.now()
       });
       storeSavedContacts(list);
@@ -1005,6 +1112,29 @@
     updateContactsDot();
     if (contactsModal && !contactsModal.classList.contains('hidden')) {
       renderSavedContacts();
+    }
+  });
+
+  socket.on('direct_chat_invite', ({ fromUid, fromGender }) => {
+    if (!fromUid || !inviteModal) return;
+    pendingInviteFromUid = fromUid;
+    const saved = loadSavedContacts().find(c => c.userId === fromUid);
+    const label = saved
+      ? saved.name
+      : (fromGender === 'female' ? 'Female' : fromGender === 'male' ? 'Male' : 'Stranger');
+    inviteDesc.textContent = `${label} ${t('inviteFromText')}`;
+    inviteModal.classList.remove('hidden');
+    playChime(760, 0.18);
+  });
+
+  socket.on('invite_status', ({ ok, reason }) => {
+    if (ok) return;
+    const msg = reason === 'declined' ? t('inviteDeclinedToast') : t('inviteOfflineToast');
+    if (onlineAlertToast) {
+      onlineAlertToast.textContent = msg;
+      onlineAlertToast.classList.remove('hidden');
+      clearTimeout(alertToastTimer);
+      alertToastTimer = setTimeout(() => onlineAlertToast.classList.add('hidden'), 3600);
     }
   });
 
