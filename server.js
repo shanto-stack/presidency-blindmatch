@@ -208,8 +208,11 @@ function tryMatch(socket) {
   activePairs.set(socket.id, { roomId, partnerId });
   activePairs.set(partnerId, { roomId, partnerId: socket.id });
 
-  socket.emit('matched');
-  partner.emit('matched');
+  const myMeta = userMeta.get(socket.id) || {};
+  const partnerMeta = userMeta.get(partnerId) || {};
+
+  socket.emit('matched', { partnerGender: partnerMeta.gender || null });
+  partner.emit('matched', { partnerGender: myMeta.gender || null });
 }
 
 function markRecentSkip(aId, bId) {
