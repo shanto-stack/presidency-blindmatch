@@ -66,13 +66,7 @@ const recentSkips = new Map(); // socketId -> Set of recently skipped partnerIds
 const lastMessageTime = new Map(); // socketId -> timestamp (anti-spam)
 const blockedIds = new Map();  // socketId -> Set of blocked partnerIds
 const reportedCounts = new Map(); // ip -> count (lightweight moderation)
-const moderationState = new Map(); // modKey (ip|uid) -> { warnings: number, banLevel: number, blockedUntil: number }
-
-const PROFANITY_EN_RE = /\b(fuck|fucking|fucker|fck|fuk|shit|bullshit|bitch|btch|asshole|bastard|dick|cock|pussy|cunt|whore|slut|motherfucker|mf|mofo|son of a bitch|rape|rapist|nude|nudes|porn|sexting|horny|kill yourself|kys)\b/i;
-const PROFANITY_BN_LATIN_RE = /\b(madarchod|maderchod|chod|choda|chudi|bainchod|behenchod|bhosdike|bsdk|harami|haramzada|kuttar baccha|kutta|magi|khanki|rendi|randi|noti|beshya|shala|shalar|bokachoda|boka choda|suorer baccha|bal|baal|bara|chud|gu|hag|khankir|magir)\b/i;
-const PROFANITY_BN_SCRIPT_RE = /(মাগী|খানকি|বেশ্যা|চোদা|চুদ|মাদারচোদ|বাইনচোদ|বোকাচোদা|হারামজাদা|হারামি|শুয়োরের বাচ্চা|কুত্তার বাচ্চা|ধর্ষণ|র‍্যাপ|নুডস|সেক্স)/;
-const ILLEGAL_HARM_RE = /\b(blackmail|extort|extortion|hack your|ddos|carding|cocaine|heroin|meth|yaba|weed|ganja|marijuana|gun|pistol|bomb|terror|suicide|self harm|scam|phishing)\b|(ব্ল্যাকমেইল|ইয়াবা|গাঁজা|হেরোইন|অস্ত্র|বোমা|আত্মহত্যা)/i;
-const PII_ASK_RE = /\b(give me your number|send your number|ur number|phone number|mobile number|whatsapp number|fb id|facebook id|insta id|instagram id|snap id|home address|real name|nid number|bkash|nagad|rocket|otp|password|bank account|credit card)\b|(নম্বর দাও|নাম্বার দাও|ফোন নম্বর|মোবাইল নম্বর|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|ফেসবুক আইডি|ইনস্টাগ্রাম আইডি|বাসার ঠিকানা|ঠিকানা দাও|আসল নাম|এনআইডি|বিকাশ|নগদ|পাসওয়ার্ড|ওটিপি)/i;
+const violationRecords = new Map(); // key (ip:<ip> or uid:<uid>) -> { strikes, banTier, blockedUntil }
 
 const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😮', '😢', '😡', '👍']);
 // Convert Bengali digits (০-৯) & full-width digits to ASCII digits (0-9)
@@ -105,83 +99,124 @@ function checkMessageSafety(rawText) {
   // Extract all digits — if 5 or more digits appear in the message, block it!
   const digitsOnly = normalized.replace(/[^0-9]/g, '');
   if (digitsOnly.length >= 5) {
-    return { ok: false, reason: 'no_numbers' };
+    return { ok: false, reason: 'no_numbers', strike: true };
   }
 
   // Block Bangladesh mobile prefixes even partially written with separators
   if (/(\+?88\s*0?1|0\s*1\s*[3-9])/.test(normalized.replace(/[\s\-_.()]+/g, ''))) {
-    return { ok: false, reason: 'no_numbers' };
+    return { ok: false, reason: 'no_numbers', strike: true };
   }
 
   // 2. Block URLs, links, domains, emails, social handles
   const lower = text.toLowerCase();
   if (/(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|bd|me|io|xyz|info|ly|gg|co|in|app|live)\b)/i.test(lower)) {
-    return { ok: false, reason: 'no_links' };
+    return { ok: false, reason: 'no_links', strike: true };
   }
   if (/\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i.test(lower)) {
-    return { ok: false, reason: 'no_links' };
+    return { ok: false, reason: 'no_links', strike: true };
   }
   if (/(^|\s)@[a-z0-9_.]{3,}/i.test(lower)) {
-    return { ok: false, reason: 'no_links' };
+    return { ok: false, reason: 'no_links', strike: true };
   }
 
   // 3. Block common contact-app keywords combined with sharing intent
   if (/\b(whatsapp|telegram|imo|viber|snapchat|fb\.com|wa\.me|t\.me|instagram\.com|messenger)\b/i.test(lower)) {
-    return { ok: false, reason: 'no_links' };
+    return { ok: false, reason: 'no_links', strike: true };
   }
 
   // 4. Block number-words used to bypass digit checks (e.g. "zero one seven...")
   const numberWords = lower.match(/\b(zero|one|two|three|four|five|six|seven|eight|nine|oh|শূন্য|এক|দুই|তিন|চার|পাঁচ|ছয়|ছয়|সাত|আট|নয়|নয়)\b/g);
   if (numberWords && numberWords.length >= 4) {
-    return { ok: false, reason: 'no_numbers' };
+    return { ok: false, reason: 'no_numbers', strike: true };
   }
 
-  // 5. Block profanity / abuse (EN, Banglish, Bengali)
-  const deobfuscated = lower.replace(/[*_.\-~]+/g, '');
-  if (PROFANITY_EN_RE.test(lower) || PROFANITY_EN_RE.test(deobfuscated) ||
-      PROFANITY_BN_LATIN_RE.test(lower) || PROFANITY_BN_LATIN_RE.test(deobfuscated) ||
-      PROFANITY_BN_SCRIPT_RE.test(text)) {
-    return { ok: false, reason: 'abusive' };
+  // 5. Block abusive language / profanity / slurs (English + Banglish + Bengali)
+  const abuseEn = /\b(fuck|fucking|fucker|motherfucker|mf|bitch|slut|whore|dick|cock|pussy|asshole|bastard|cunt|blowjob|handjob|rape|rapist|nude|nudes|sexting|horny|boobs|tits|porn|xxx)\b/i;
+  const abuseBanglish = /\b(magi|magir|khanki|khankir|chuda|chudi|chud|choda|chodo|chod|bhoda|boda|bokachoda|bkcd|mc|bc|bal|bara|baal|shalar|shala|haramjada|haramzada|kuttar|kutta|suorer|suor|hijra|madarchod|behenchod|banchod|randi|chutmarani|lauda|lawda|gaand|gand)\b/i;
+  const abuseBn = /(মাগি|খানকি|চুদা|চুদি|চুদ|চোদা|চোদ|ভোদা|বোকাচোদা|মাদারচোদ|বাল|বাড়া|বাড়া|শালার|হারামজাদা|কুত্তার|শুয়োরের|রান্ডি|ধোন|গুদ|নুনু)/;
+  if (abuseEn.test(lower) || abuseBanglish.test(lower) || abuseBn.test(text)) {
+    return { ok: false, reason: 'abuse', strike: true };
   }
 
-  // 6. Block illegal / harmful threats or contraband
-  if (ILLEGAL_HARM_RE.test(lower) || ILLEGAL_HARM_RE.test(text)) {
-    return { ok: false, reason: 'illegal' };
+  // 6. Block illegal / dangerous / blackmail / threat content
+  const illegalEn = /\b(cocaine|heroin|meth|yaba|weed|marijuana|drug\s*deal|gun|pistol|weapon|bomb|explosive|kill\s*you|murder|blackmail|extort|suicide|self\s*harm|child\s*porn|cp\b|scam|carding|hack\s*(your|account))\b/i;
+  const illegalBn = /(ইয়াবা|ইয়াবা|গাঁজা|হেরোইন|ফেনসিডিল|অস্ত্র|পিস্তল|বোমা|খুন\s*করব|মেরে\s*ফেলব|ব্ল্যাকমেইল|আত্মহত্যা)/;
+  if (illegalEn.test(lower) || illegalBn.test(text)) {
+    return { ok: false, reason: 'illegal', strike: true };
   }
 
-  // 7. Block asking for or sharing personal information (PII)
-  if (PII_ASK_RE.test(lower) || PII_ASK_RE.test(text)) {
-    return { ok: false, reason: 'personal_info' };
+  // 7. Block sharing or asking for personal info (numbers, socials, address, location, money/NID, pics)
+  const personalEn = /\b(phone\s*number|mobile\s*number|contact\s*number|home\s*address|real\s*name|full\s*name|nid|national\s*id|passport|bkash|nagad|rocket|bank\s*account|credit\s*card|debit\s*card|otp|password)\b/i;
+  const askPersonalEn = /\b(give|send|share|tell|drop|dm)\s*(me\s*)?(your\s*)?(number|num|no|fb|facebook|insta|instagram|snap|snapchat|whatsapp|wa|telegram|tg|imo|email|address|location|pic|photo|selfie|nude)\b/i;
+  const askBanglish = /\b(tomar|tumar|tmr|apnar)\s*(number|num|no|fb|id|insta|whatsapp|imo|basha|basa|bari|thikana|naam|name|pic|chobi)\b|\b(kothay\s*thako|kothai\s*thako|bari\s*kothay|basa\s*kothay|number\s*(dao|de|den|diba)|id\s*(dao|de|den|diba)|pic\s*(dao|de|den|diba))\b/i;
+  const personalBn = /(ফোন\s*নম্বর|মোবাইল\s*নম্বর|নাম্বার\s*(দাও|দে|দেন|দিবা)|আইডি\s*(দাও|দে|দেন)|ঠিকানা|বাসা\s*কোথায়|কোথায়\s*থাকো|বাড়ি\s*কোথায়|আসল\s*নাম|বিকাশ|নগদ|রকেট|পাসওয়ার্ড|ছবি\s*(দাও|দে|দেন)|পিক\s*(দাও|দে))/;
+  if (personalEn.test(lower) || askPersonalEn.test(lower) || askBanglish.test(lower) || personalBn.test(text)) {
+    return { ok: false, reason: 'personal_info', strike: true };
   }
 
   return { ok: true, text };
 }
 
-function getModKey(socket) {
-  const ip = getClientIp(socket);
-  const uid = socketToUid.get(socket.id) || socket.id;
-  return ip !== 'unknown' ? `ip:${ip}` : `uid:${uid}`;
+function getViolationKeys(socket) {
+  const keys = [`ip:${getClientIp(socket)}`];
+  const uid = socketToUid.get(socket.id);
+  if (uid) keys.push(`uid:${uid}`);
+  return keys;
 }
 
-function getActiveBanRemaining(socket) {
-  const key = getModKey(socket);
-  const st = moderationState.get(key);
-  if (!st || !st.blockedUntil) return 0;
-  const rem = st.blockedUntil - Date.now();
-  if (rem <= 0) {
-    st.blockedUntil = 0;
-    st.warnings = 0;
-    return 0;
+function getActiveBan(socket) {
+  const now = Date.now();
+  let maxUntil = 0;
+  let maxTier = 0;
+  for (const key of getViolationKeys(socket)) {
+    const rec = violationRecords.get(key);
+    if (rec && rec.blockedUntil > now && rec.blockedUntil > maxUntil) {
+      maxUntil = rec.blockedUntil;
+      maxTier = rec.banTier || 1;
+    }
   }
-  return rem;
+  if (maxUntil > now) {
+    return {
+      blocked: true,
+      remainingMs: maxUntil - now,
+      durationMinutes: maxTier >= 2 ? 60 : 5
+    };
+  }
+  return { blocked: false, remainingMs: 0, durationMinutes: 0 };
 }
 
-function isModerationViolation(reason) {
-  return reason === 'abusive' ||
-    reason === 'illegal' ||
-    reason === 'personal_info' ||
-    reason === 'no_numbers' ||
-    reason === 'no_links';
+function recordViolation(socket, reason) {
+  const now = Date.now();
+  const keys = getViolationKeys(socket);
+  let strikes = 0;
+  let banTier = 0;
+  for (const key of keys) {
+    const rec = violationRecords.get(key);
+    if (rec) {
+      strikes = Math.max(strikes, rec.strikes || 0);
+      banTier = Math.max(banTier, rec.banTier || 0);
+    }
+  }
+
+  if (strikes === 0) {
+    const nextRec = { strikes: 1, banTier: 0, blockedUntil: 0 };
+    for (const key of keys) violationRecords.set(key, { ...nextRec });
+    return { action: 'warn', reason };
+  }
+
+  // 2nd violation -> 5 min block; 3rd+ violation -> 1 hour block
+  const nextTier = banTier === 0 ? 1 : 2;
+  const durationMinutes = nextTier === 1 ? 5 : 60;
+  const blockedUntil = now + durationMinutes * 60 * 1000;
+  const nextRec = { strikes: strikes + 1, banTier: nextTier, blockedUntil };
+  for (const key of keys) violationRecords.set(key, { ...nextRec });
+
+  return {
+    action: 'ban',
+    reason,
+    durationMinutes,
+    remainingMs: durationMinutes * 60 * 1000
+  };
 }
 
 function getClientIp(socket) {
@@ -412,18 +447,18 @@ io.on('connection', (socket) => {
   });
 
   socket.on('invite_saved_contact', (payload = {}) => {
-    const myUid = socketToUid.get(socket.id);
-    const targetUid = payload && payload.targetUid;
-    if (!myUid || typeof targetUid !== 'string' || targetUid === myUid) return;
-
-    const banRem = getActiveBanRemaining(socket);
-    if (banRem > 0) {
-      socket.emit('moderation_banned', {
-        minutes: Math.ceil(banRem / 60000),
-        until: Date.now() + banRem
+    const activeBan = getActiveBan(socket);
+    if (activeBan.blocked) {
+      socket.emit('blocked_notice', {
+        reason: 'policy_ban',
+        durationMinutes: activeBan.durationMinutes,
+        remainingMs: activeBan.remainingMs
       });
       return;
     }
+    const myUid = socketToUid.get(socket.id);
+    const targetUid = payload && payload.targetUid;
+    if (!myUid || typeof targetUid !== 'string' || targetUid === myUid) return;
 
     // Ensure inviter has valid userMeta if inviting directly from landing/favorites
     if (!userMeta.has(socket.id)) {
@@ -551,17 +586,18 @@ io.on('connection', (socket) => {
   });
 
   socket.on('find_stranger', (payload = {}) => {
+    const activeBan = getActiveBan(socket);
+    if (activeBan.blocked) {
+      socket.emit('blocked_notice', {
+        reason: 'policy_ban',
+        durationMinutes: activeBan.durationMinutes,
+        remainingMs: activeBan.remainingMs
+      });
+      return;
+    }
     const ip = getClientIp(socket);
     if ((reportedCounts.get(ip) || 0) >= 6) {
       socket.emit('blocked_notice', { reason: 'temp_ban' });
-      return;
-    }
-    const banRem = getActiveBanRemaining(socket);
-    if (banRem > 0) {
-      socket.emit('moderation_banned', {
-        minutes: Math.ceil(banRem / 60000),
-        until: Date.now() + banRem
-      });
       return;
     }
     const gender = payload && payload.gender;
@@ -576,16 +612,17 @@ io.on('connection', (socket) => {
   });
 
   socket.on('skip_stranger', () => {
-    if (!userMeta.has(socket.id)) {
-      socket.emit('entry_required');
+    const activeBan = getActiveBan(socket);
+    if (activeBan.blocked) {
+      socket.emit('blocked_notice', {
+        reason: 'policy_ban',
+        durationMinutes: activeBan.durationMinutes,
+        remainingMs: activeBan.remainingMs
+      });
       return;
     }
-    const banRem = getActiveBanRemaining(socket);
-    if (banRem > 0) {
-      socket.emit('moderation_banned', {
-        minutes: Math.ceil(banRem / 60000),
-        until: Date.now() + banRem
-      });
+    if (!userMeta.has(socket.id)) {
+      socket.emit('entry_required');
       return;
     }
     const pair = activePairs.get(socket.id);
@@ -637,16 +674,6 @@ io.on('connection', (socket) => {
     const pair = activePairs.get(socket.id);
     if (!pair) return;
 
-    const banRem = getActiveBanRemaining(socket);
-    if (banRem > 0) {
-      leaveCurrentPair(socket, 'moderation_disconnect');
-      socket.emit('moderation_banned', {
-        minutes: Math.ceil(banRem / 60000),
-        until: Date.now() + banRem
-      });
-      return;
-    }
-
     // Rate limit: max ~1 msg per 250ms
     const now = Date.now();
     const prev = lastMessageTime.get(socket.id) || 0;
@@ -656,47 +683,43 @@ io.on('connection', (socket) => {
     }
 
     const check = checkMessageSafety(payload && payload.text);
+    let firstStrikeWarningReason = null;
     if (!check.ok) {
-      if (isModerationViolation(check.reason)) {
-        const key = getModKey(socket);
-        const st = moderationState.get(key) || { warnings: 0, banLevel: 0, blockedUntil: 0 };
-        st.warnings += 1;
-
-        if (st.warnings === 1) {
-          moderationState.set(key, st);
-          socket.emit('moderation_warning', { reason: check.reason });
+      if (check.strike) {
+        const outcome = recordViolation(socket, check.reason);
+        if (outcome.action === 'warn') {
+          // 1st offense: still deliver the message, then show mid-chat warning
+          firstStrikeWarningReason = outcome.reason;
+        } else {
+          leaveCurrentPair(socket, 'partner_violated');
+          socket.emit('blocked_notice', {
+            reason: 'policy_ban',
+            violation: outcome.reason,
+            durationMinutes: outcome.durationMinutes,
+            remainingMs: outcome.remainingMs
+          });
           return;
         }
-
-        // 2nd violation (ignored warning): disconnect both & ban 5 mins (1st ban) or 60 mins (repeat)
-        st.banLevel += 1;
-        st.warnings = 0;
-        const banMinutes = st.banLevel === 1 ? 5 : 60;
-        st.blockedUntil = now + banMinutes * 60 * 1000;
-        moderationState.set(key, st);
-
-        leaveCurrentPair(socket, 'moderation_disconnect');
-        socket.emit('moderation_banned', {
-          minutes: banMinutes,
-          until: st.blockedUntil,
-          reason: check.reason
-        });
+      } else {
+        socket.emit('message_blocked', { reason: check.reason });
         return;
       }
-
-      socket.emit('message_blocked', { reason: check.reason });
-      return;
     }
 
+    const finalText = check.ok ? check.text : String(payload.text).trim();
     lastMessageTime.set(socket.id, now);
     const msgId = `m_${now}_${Math.random().toString(36).slice(2, 7)}`;
-    const msgObj = { id: msgId, text: check.text, ts: now };
+    const msgObj = { id: msgId, text: finalText, ts: now };
 
     // Deliver immediately to partner & echo confirmation to sender (never stored!)
     socket.emit('message_sent', msgObj);
     const partner = io.sockets.sockets.get(pair.partnerId);
     if (partner) {
       partner.emit('message_received', msgObj);
+    }
+
+    if (firstStrikeWarningReason) {
+      socket.emit('chat_warning', { reason: firstStrikeWarningReason });
     }
 
     // Track message count in this room to unlock contact/conversation save at 10 messages
@@ -762,6 +785,12 @@ app.use((err, _req, res, _next) => {
 setInterval(() => {
   if (reportedCounts.size > 5000) {
     reportedCounts.clear();
+  }
+  const now = Date.now();
+  for (const [k, rec] of violationRecords.entries()) {
+    if (rec.blockedUntil > 0 && rec.blockedUntil + 24 * 60 * 60 * 1000 < now) {
+      violationRecords.delete(k);
+    }
   }
 }, 6 * 60 * 60 * 1000).unref();
 
