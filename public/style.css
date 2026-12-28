@@ -961,6 +961,136 @@ body.in-chat .hero-scene {
   transform: scale(0.975);
 }
 
+/* 6 Chat Themes (Messenger / Instagram inspired) */
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.theme-modal-box {
+  max-width: 420px;
+}
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.theme-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+.theme-card:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.06);
+}
+.theme-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.theme-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+.sw-midnight { background: linear-gradient(135deg, #111520, #e5b869); }
+.sw-messenger { background: linear-gradient(135deg, #2d0b3a, #ff4d8d); }
+.sw-instagram { background: linear-gradient(135deg, #1b1138, #8a3ffc, #ff6b8b); }
+.sw-ocean { background: linear-gradient(135deg, #071e2e, #0ea5e9); }
+.sw-aurora { background: linear-gradient(135deg, #07221c, #10b981); }
+.sw-cherry { background: linear-gradient(135deg, #2a0c18, #fb7185); }
+
+.chat-view[data-theme="messenger"] .messages {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 77, 141, 0.18), transparent 48%),
+    radial-gradient(circle at 82% 75%, rgba(168, 85, 247, 0.2), transparent 52%),
+    linear-gradient(180deg, rgba(28, 12, 38, 0.92), rgba(16, 10, 26, 0.95));
+}
+.chat-view[data-theme="messenger"] .msg-row.me .bubble {
+  background: linear-gradient(135deg, #ff4d8d, #ec4899);
+  color: #fff;
+}
+.chat-view[data-theme="messenger"] .msg-row.them .bubble {
+  background: rgba(54, 28, 72, 0.85);
+  border-color: rgba(255, 77, 141, 0.22);
+}
+
+.chat-view[data-theme="instagram"] .messages {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(249, 115, 22, 0.14), transparent 45%),
+    radial-gradient(circle at 85% 28%, rgba(236, 72, 153, 0.18), transparent 48%),
+    radial-gradient(circle at 40% 85%, rgba(139, 92, 246, 0.2), transparent 55%),
+    linear-gradient(180deg, rgba(20, 14, 42, 0.92), rgba(12, 10, 24, 0.95));
+}
+.chat-view[data-theme="instagram"] .msg-row.me .bubble {
+  background: linear-gradient(135deg, #8b5cf6, #ec4899);
+  color: #fff;
+}
+.chat-view[data-theme="instagram"] .msg-row.them .bubble {
+  background: rgba(36, 26, 68, 0.85);
+  border-color: rgba(167, 139, 250, 0.22);
+}
+
+.chat-view[data-theme="ocean"] .messages {
+  background:
+    radial-gradient(circle at 15% 22%, rgba(14, 165, 233, 0.2), transparent 50%),
+    radial-gradient(circle at 82% 80%, rgba(56, 189, 248, 0.15), transparent 52%),
+    linear-gradient(180deg, rgba(8, 25, 42, 0.92), rgba(7, 15, 26, 0.96));
+}
+.chat-view[data-theme="ocean"] .msg-row.me .bubble {
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  color: #04131f;
+  font-weight: 600;
+}
+.chat-view[data-theme="ocean"] .msg-row.them .bubble {
+  background: rgba(14, 41, 66, 0.85);
+  border-color: rgba(56, 189, 248, 0.22);
+}
+
+.chat-view[data-theme="aurora"] .messages {
+  background:
+    radial-gradient(circle at 22% 24%, rgba(16, 185, 129, 0.19), transparent 50%),
+    radial-gradient(circle at 80% 76%, rgba(45, 212, 191, 0.14), transparent 50%),
+    linear-gradient(180deg, rgba(8, 30, 26, 0.92), rgba(7, 17, 18, 0.96));
+}
+.chat-view[data-theme="aurora"] .msg-row.me .bubble {
+  background: linear-gradient(135deg, #10b981, #34d399);
+  color: #041c13;
+  font-weight: 600;
+}
+.chat-view[data-theme="aurora"] .msg-row.them .bubble {
+  background: rgba(14, 46, 40, 0.85);
+  border-color: rgba(52, 211, 153, 0.22);
+}
+
+.chat-view[data-theme="cherry"] .messages {
+  background:
+    radial-gradient(circle at 22% 18%, rgba(251, 113, 133, 0.19), transparent 50%),
+    radial-gradient(circle at 82% 82%, rgba(244, 63, 94, 0.15), transparent 52%),
+    linear-gradient(180deg, rgba(36, 11, 22, 0.92), rgba(19, 8, 14, 0.96));
+}
+.chat-view[data-theme="cherry"] .msg-row.me .bubble {
+  background: linear-gradient(135deg, #f43f5e, #fb7185);
+  color: #fff;
+}
+.chat-view[data-theme="cherry"] .msg-row.them .bubble {
+  background: rgba(56, 20, 34, 0.85);
+  border-color: rgba(251, 113, 133, 0.22);
+}
+
 /* Messages */
 .messages {
   flex: 1;

@@ -55,6 +55,11 @@
       endedStatus: 'Chat ended',
       report: 'Report',
       end: 'End',
+      theme: 'Theme',
+      themeModalTitle: 'Chat Theme',
+      themeModalSub: 'Pick a background & bubble style. Both of you will see the update!',
+      sysThemeChangedMe: 'You changed the chat theme to',
+      sysThemeChangedThem: 'Stranger changed the chat theme to',
       next: 'Next',
       newChat: 'New Chat',
       strangerTyping: 'Stranger is typing',
@@ -148,6 +153,11 @@
       endedStatus: 'চ্যাট শেষ হয়েছে',
       report: 'রিপোর্ট',
       end: 'শেষ',
+      theme: 'থিম',
+      themeModalTitle: 'চ্যাট থিম',
+      themeModalSub: 'পছন্দের ব্যাকগ্রাউন্ড ও বাবল থিম বেছে নাও—দুজনেই দেখতে পাবে!',
+      sysThemeChangedMe: 'তুমি চ্যাট থিম পরিবর্তন করেছো:',
+      sysThemeChangedThem: 'স্ট্রেঞ্জার চ্যাট থিম পরিবর্তন করেছে:',
       next: 'পরবর্তী',
       newChat: 'নতুন চ্যাট',
       strangerTyping: 'স্ট্রেঞ্জার লিখছেন',
@@ -269,6 +279,33 @@
   const skipBtn = document.getElementById('skipBtn');
   const msgInput = document.getElementById('msgInput');
   const sendBtn = document.getElementById('sendBtn');
+  const themeBtn = document.getElementById('themeBtn');
+  const themeModal = document.getElementById('themeModal');
+  const closeThemeBtn = document.getElementById('closeThemeBtn');
+  const themeGrid = document.getElementById('themeGrid');
+  const THEME_NAMES = {
+    midnight: 'Midnight Gold',
+    messenger: 'Messenger Love',
+    instagram: 'Instagram Dusk',
+    ocean: 'Ocean Breeze',
+    aurora: 'Aurora Mint',
+    cherry: 'Velvet Rose'
+  };
+  let currentTheme = localStorage.getItem('pbm_chat_theme') || 'midnight';
+  if (!THEME_NAMES[currentTheme]) currentTheme = 'midnight';
+
+  function applyChatTheme(themeId) {
+    if (!THEME_NAMES[themeId]) return;
+    currentTheme = themeId;
+    localStorage.setItem('pbm_chat_theme', themeId);
+    if (chatView) chatView.setAttribute('data-theme', themeId);
+    if (themeGrid) {
+      themeGrid.querySelectorAll('.theme-card').forEach((card) => {
+        card.classList.toggle('active', card.dataset.theme === themeId);
+      });
+    }
+  }
+
   const reportModal = document.getElementById('reportModal');
   const cancelReport = document.getElementById('cancelReport');
   const confirmReport = document.getElementById('confirmReport');
@@ -982,6 +1019,28 @@
   if (saveChatTxtBtn) {
     saveChatTxtBtn.addEventListener('click', downloadTranscript);
   }
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      applyChatTheme(currentTheme);
+      if (themeModal) themeModal.classList.remove('hidden');
+    });
+  }
+  if (closeThemeBtn) {
+    closeThemeBtn.addEventListener('click', () => themeModal.classList.add('hidden'));
+  }
+  if (themeGrid) {
+    themeGrid.querySelectorAll('.theme-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const chosen = card.dataset.theme;
+        if (!THEME_NAMES[chosen]) return;
+        applyChatTheme(chosen);
+        if (themeModal) themeModal.classList.add('hidden');
+        if (state === 'connected') {
+          socket.emit('change_theme', { theme: chosen });
+        }
+      });
+    });
+  }
   if (acceptInviteBtn) {
     acceptInviteBtn.addEventListener('click', () => {
       if (!pendingInviteFromUid) return;
@@ -1207,6 +1266,16 @@
     showWarning(t(map[reason] || 'warnNoNumbers'));
   });
 
+  socket.on('theme_changed', ({ theme, who }) => {
+    if (!THEME_NAMES[theme]) return;
+    applyChatTheme(theme);
+    if (state === 'connected') {
+      const prefix = who === 'me' ? t('sysThemeChangedMe') : t('sysThemeChangedThem');
+      addSystemMessage(`🎨 ${prefix} ${THEME_NAMES[theme]}`, true);
+    }
+    if (who === 'them') playChime(620, 0.1);
+  });
+
   socket.on('partner_disconnected', ({ reason }) => {
     partnerGender = null;
     state = 'ended';
@@ -1293,6 +1362,7 @@
   });
 
   applyLang();
+  applyChatTheme(currentTheme);
   updateEntryGate();
 
   // Dismiss 2.4s entry logo splash screen smoothly

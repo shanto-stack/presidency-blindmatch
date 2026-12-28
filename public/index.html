@@ -293,6 +293,16 @@
           <span id="partnerGenderBadge" class="partner-badge hidden"></span>
         </div>
         <div class="status-right">
+          <button id="themeBtn" class="subtle-btn theme-btn" type="button" aria-label="Chat Theme" title="Theme">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+            </svg>
+            <span data-i18n="theme">Theme</span>
+          </button>
           <button id="reportBtn" class="subtle-btn danger hidden" type="button" data-i18n="report">Report</button>
           <button id="stopBtn" class="subtle-btn" type="button" data-i18n="end">End</button>
         </div>
@@ -399,6 +409,43 @@
       <div class="modal-actions">
         <button id="declineInviteBtn" class="subtle-btn" type="button" data-i18n="decline">Decline</button>
         <button id="acceptInviteBtn" class="save-accent-btn" type="button" data-i18n="acceptChat">Chat Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Theme Picker Modal -->
+  <div id="themeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box theme-modal-box">
+      <div class="contacts-modal-head">
+        <h3 data-i18n="themeModalTitle">Chat Theme</h3>
+        <button id="closeThemeBtn" class="subtle-btn" type="button" data-i18n="close">Close</button>
+      </div>
+      <p class="contacts-sub" data-i18n="themeModalSub">Pick a background &amp; bubble style. Both of you will see the update!</p>
+      <div id="themeGrid" class="theme-grid">
+        <button type="button" class="theme-card" data-theme="midnight">
+          <span class="theme-swatch sw-midnight"></span>
+          <span class="theme-name">Midnight Gold</span>
+        </button>
+        <button type="button" class="theme-card" data-theme="messenger">
+          <span class="theme-swatch sw-messenger"></span>
+          <span class="theme-name">Messenger Love</span>
+        </button>
+        <button type="button" class="theme-card" data-theme="instagram">
+          <span class="theme-swatch sw-instagram"></span>
+          <span class="theme-name">Instagram Dusk</span>
+        </button>
+        <button type="button" class="theme-card" data-theme="ocean">
+          <span class="theme-swatch sw-ocean"></span>
+          <span class="theme-name">Ocean Breeze</span>
+        </button>
+        <button type="button" class="theme-card" data-theme="aurora">
+          <span class="theme-swatch sw-aurora"></span>
+          <span class="theme-name">Aurora Mint</span>
+        </button>
+        <button type="button" class="theme-card" data-theme="cherry">
+          <span class="theme-swatch sw-cherry"></span>
+          <span class="theme-name">Velvet Rose</span>
+        </button>
       </div>
     </div>
   </div>
