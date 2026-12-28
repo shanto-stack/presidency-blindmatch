@@ -1590,49 +1590,70 @@ body.in-chat .hero-scene {
 }
 
 @media (max-width: 560px) {
-  .app-shell { padding: 8px 8px 6px; }
-  .topbar { padding: 7px 10px; margin-bottom: 6px; border-radius: 13px; }
-  .brand-name { font-size: 0.9rem; }
-  .icon-btn, .lang-btn { height: 31px; }
-  .icon-btn { width: 31px; }
+  .app-shell {
+    height: 100dvh;
+    width: 100%;
+    max-width: 100%;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+  }
+  .topbar {
+    padding: 8px 11px;
+    margin-bottom: 8px;
+    border-radius: 14px;
+  }
+  .brand-name { font-size: 0.92rem; }
+  .icon-btn, .lang-btn { height: 32px; }
+  .icon-btn { width: 32px; }
   .online-label { display: none; }
 
   .landing-view {
-    padding: 40px 2px 104px;
+    flex: 1;
+    min-height: 0;
+    padding: 38px 2px 92px;
     align-items: center;
+    justify-content: center;
     overflow: hidden;
   }
   .landing-card {
-    padding: 18px 15px 14px;
-    border-radius: 20px;
+    width: 100%;
+    padding: 20px 16px 16px;
+    border-radius: 22px;
     background: linear-gradient(
       145deg,
-      rgba(24, 21, 28, 0.66),
-      rgba(13, 17, 26, 0.68) 55%,
-      rgba(16, 22, 38, 0.68)
+      rgba(24, 21, 28, 0.7),
+      rgba(13, 17, 26, 0.72) 55%,
+      rgba(16, 22, 38, 0.72)
     );
   }
+  .chat-view {
+    flex: 1;
+    min-height: 0;
+    border-radius: 18px;
+  }
+  .composer {
+    padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+  }
   .badge {
-    font-size: 0.67rem;
+    font-size: 0.68rem;
     padding: 4px 10px;
     margin-bottom: 10px;
   }
   .hero-title {
-    font-size: 1.48rem;
+    font-size: 1.54rem;
     margin-bottom: 6px;
   }
   .hero-sub {
-    font-size: 0.8rem;
-    line-height: 1.42;
-    margin-bottom: 12px;
+    font-size: 0.82rem;
+    line-height: 1.44;
+    margin-bottom: 14px;
   }
   .entry-gate {
-    padding: 11px 11px 9px;
-    margin-bottom: 10px;
-    border-radius: 14px;
+    padding: 12px 12px 10px;
+    margin-bottom: 12px;
+    border-radius: 15px;
   }
   .gender-label {
-    font-size: 0.84rem;
+    font-size: 0.85rem;
     margin-bottom: 8px;
   }
   .gender-group {
@@ -1640,15 +1661,15 @@ body.in-chat .hero-scene {
     margin-bottom: 9px;
   }
   .gender-btn {
-    height: 36px;
-    font-size: 0.76rem;
-    gap: 3px;
-    padding: 0 4px;
+    height: 38px;
+    font-size: 0.78rem;
+    gap: 4px;
+    padding: 0 5px;
     border-radius: 10px;
   }
   .age-check {
-    padding: 7px 9px;
-    font-size: 0.76rem;
+    padding: 8px 10px;
+    font-size: 0.77rem;
     gap: 7px;
   }
   .age-check input[type="checkbox"] {
@@ -1656,25 +1677,23 @@ body.in-chat .hero-scene {
     height: 15px;
   }
   .entry-hint {
-    font-size: 0.71rem;
+    font-size: 0.72rem;
     margin-top: 6px;
   }
   .primary-btn {
-    padding: 11px 24px;
-    font-size: 0.92rem;
+    width: 100%;
+    padding: 12px 24px;
+    font-size: 0.94rem;
     border-radius: 12px;
   }
   .rules-grid {
     gap: 6px;
-    margin-top: 12px;
-    padding-top: 10px;
+    margin-top: 14px;
+    padding-top: 11px;
   }
   .rule-item {
-    font-size: 0.68rem;
-    gap: 3px;
-  }
-  .rule-icon {
-    font-size: 1rem;
+    font-size: 0.69rem;
+    gap: 4px;
   }
   .msg-row { max-width: 86%; }
   .skip-btn { padding: 0 12px; }
