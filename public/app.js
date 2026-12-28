@@ -71,6 +71,7 @@
       sysMatchedStranger: 'Connected with a Stranger (identity hidden). Say hi!',
       sysPartnerLeft: 'Stranger has disconnected.',
       sysPartnerSkipped: 'Stranger skipped to someone else.',
+      sysPartnerViolated: 'Stranger was disconnected for violating community safety rules.',
       sysYouEnded: 'You ended the conversation. All messages are gone.',
       sysReported: 'Stranger reported and blocked. Messages cleared.',
       warnNoNumbers: 'Phone numbers or digit codes are not allowed here.',
@@ -79,6 +80,12 @@
       warnTooFast: 'Slow down a little.',
       warnTooLong: 'Message is too long (max 500 characters).',
       warnTempBan: 'Access temporarily paused due to multiple reports.',
+      midChatWarnPrefix: 'First Warning:',
+      midChatWarnBody: 'Abusive words, bad language, personal info, or illegal content is strictly prohibited. Next violation will disconnect you and block you for 5 minutes.',
+      banDisconnected: 'You were disconnected and temporarily blocked for ignoring the warning.',
+      banNotice5m: 'You are blocked for 5 minutes due to policy violations. Next offense will result in a 1-hour block.',
+      banNotice1h: 'You are blocked for 1 hour due to repeated policy violations.',
+      banRemaining: 'Time remaining:',
       saveUnlockText: '10 messages reached! Save this contact or chat?',
       saveContactBtn: 'Save Contact',
       saveChatBtn: 'Save Chat',
@@ -157,6 +164,7 @@
       sysMatchedStranger: 'একজন স্ট্রেঞ্জারের সাথে যুক্ত হয়েছেন (পরিচয় গোপন)। হ্যালো বলুন!',
       sysPartnerLeft: 'স্ট্রেঞ্জার চ্যাট থেকে বেরিয়ে গেছেন।',
       sysPartnerSkipped: 'স্ট্রেঞ্জার অন্য কারও সাথে চলে গেছেন।',
+      sysPartnerViolated: 'নিয়ম ভঙ্গের কারণে স্ট্রেঞ্জারকে ডিসকানেক্ট করা হয়েছে।',
       sysYouEnded: 'আপনি চ্যাট শেষ করেছেন। সব মেসেজ মুছে গেছে।',
       sysReported: 'স্ট্রেঞ্জারকে রিপোর্ট ও ব্লক করা হয়েছে।',
       warnNoNumbers: 'ফোন নম্বর বা সংখ্যার কোড পাঠানো নিষেধ।',
@@ -165,6 +173,12 @@
       warnTooFast: 'একটু ধীরে মেসেজ পাঠান।',
       warnTooLong: 'মেসেজটি অনেক বড় (সর্বোচ্চ ৫০০ অক্ষর)।',
       warnTempBan: 'একাধিক রিপোর্টের কারণে সাময়িকভাবে প্রবেশ বন্ধ করা হয়েছে।',
+      midChatWarnPrefix: 'প্রথম সতর্কবার্তা:',
+      midChatWarnBody: 'যেকোনো গালি, বাজে কথা, ব্যক্তিগত তথ্য চাওয়া/দেওয়া বা অবৈধ কথা বলা সম্পূর্ণ নিষেধ। এরপর আবার করলে চ্যাট ডিসকানেক্ট হয়ে যাবে এবং ৫ মিনিটের জন্য ব্লক থাকবেন।',
+      banDisconnected: 'সতর্কবার্তা না মানায় চ্যাট ডিসকানেক্ট করা হয়েছে এবং আপনাকে সাময়িক ব্লক করা হয়েছে।',
+      banNotice5m: 'নিয়ম ভঙ্গের কারণে আপনি ৫ মিনিটের জন্য ব্লক হয়েছেন। আবার করলে ১ ঘণ্টার জন্য ব্লক হবেন।',
+      banNotice1h: 'বারবার নিয়ম ভঙ্গের কারণে আপনি ১ ঘণ্টার জন্য ব্লক হয়েছেন।',
+      banRemaining: 'বাকি সময়:',
       saveUnlockText: '১০টি মেসেজ হয়েছে! কন্ট্যাক্ট বা চ্যাট সেভ করবে?',
       saveContactBtn: 'কন্ট্যাক্ট সেভ',
       saveChatBtn: 'চ্যাট সেভ',
@@ -706,12 +720,13 @@
     toastTimeout = setTimeout(() => warningToast.classList.add('hidden'), 3200);
   }
 
-  function addSystemMessage(text, isAccent = false) {
+  function addSystemMessage(text, variant = '') {
     const div = document.createElement('div');
-    div.className = 'system-msg' + (isAccent ? ' accent' : '');
+    div.className = 'system-msg' + (variant === true ? ' accent' : variant ? ` ${variant}` : '');
     div.textContent = text;
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
   }
 
   function formatTime(ts) {
@@ -792,6 +807,8 @@
   function clearConversation() {
     closeReactionPicker();
     messageReactions.clear();
+    clearInterval(banCountdownTimer);
+    skipBtn.disabled = false;
     messagesEl.innerHTML = '';
     sessionTranscript = [];
     lastReceivedTs = 0;
@@ -1198,7 +1215,18 @@
     setChatEnabled(false);
     updateStatusBar();
     skipBtn.textContent = t('newChat');
-    addSystemMessage(reason === 'partner_skipped' ? t('sysPartnerSkipped') : t('sysPartnerLeft'));
+    const msg = reason === 'partner_skipped'
+      ? t('sysPartnerSkipped')
+      : reason === 'partner_violated'
+        ? t('sysPartnerViolated')
+        : t('sysPartnerLeft');
+    addSystemMessage(msg);
+  });
+
+  socket.on('chat_warning', () => {
+    if (state !== 'connected') return;
+    addSystemMessage(`⚠️ ${t('midChatWarnPrefix')} ${t('midChatWarnBody')}`, 'warning');
+    playChime(320, 0.2);
   });
 
   socket.on('report_confirmed', () => {
@@ -1212,12 +1240,44 @@
     addSystemMessage(t('sysReported'));
   });
 
-  socket.on('blocked_notice', () => {
+  let banCountdownTimer = null;
+
+  socket.on('blocked_notice', (data = {}) => {
     partnerGender = null;
     state = 'ended';
     showWaitingView(false);
+    typingIndicator.classList.add('hidden');
     setChatEnabled(false);
     updateStatusBar();
+    skipBtn.textContent = t('newChat');
+
+    if (data && data.reason === 'policy_ban') {
+      const dur = Number(data.durationMinutes) || 5;
+      let remSec = Math.max(1, Math.ceil((Number(data.remainingMs) || dur * 60000) / 1000));
+      const baseMsg = dur >= 60 ? t('banNotice1h') : t('banNotice5m');
+      const warnEl = addSystemMessage(`⛔ ${baseMsg}`, 'warning');
+      skipBtn.disabled = true;
+      clearInterval(banCountdownTimer);
+      const renderCountdown = () => {
+        const mins = Math.floor(remSec / 60);
+        const secs = String(remSec % 60).padStart(2, '0');
+        warnEl.textContent = `⛔ ${baseMsg} (${t('banRemaining')} ${mins}:${secs})`;
+      };
+      renderCountdown();
+      banCountdownTimer = setInterval(() => {
+        remSec -= 1;
+        if (remSec <= 0) {
+          clearInterval(banCountdownTimer);
+          skipBtn.disabled = false;
+          warnEl.textContent = `✅ ${t('newChat')}`;
+        } else {
+          renderCountdown();
+        }
+      }, 1000);
+      playChime(240, 0.25);
+      return;
+    }
+
     showWarning(t('warnTempBan'));
   });
 
@@ -1234,6 +1294,15 @@
 
   applyLang();
   updateEntryGate();
+
+  // Dismiss 2.4s entry logo splash screen smoothly
+  const splashEl = document.getElementById('splashScreen');
+  if (splashEl) {
+    setTimeout(() => {
+      splashEl.classList.add('fade-out');
+      setTimeout(() => splashEl.remove(), 520);
+    }, 2350);
+  }
 
   // Register PWA Service Worker immediately for app install & PWABuilder detection
   if ('serviceWorker' in navigator) {
