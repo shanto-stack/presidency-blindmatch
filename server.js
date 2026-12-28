@@ -654,6 +654,17 @@ io.on('connection', (socket) => {
     if (partner) partner.emit('partner_seen', { upToTs });
   });
 
+  socket.on('change_theme', (payload) => {
+    const pair = activePairs.get(socket.id);
+    if (!pair) return;
+    const theme = payload && payload.theme;
+    const allowed = new Set(['midnight', 'messenger', 'instagram', 'ocean', 'aurora', 'cherry']);
+    if (!allowed.has(theme)) return;
+    socket.emit('theme_changed', { theme, who: 'me' });
+    const partner = io.sockets.sockets.get(pair.partnerId);
+    if (partner) partner.emit('theme_changed', { theme, who: 'them' });
+  });
+
   socket.on('react_message', (payload) => {
     const pair = activePairs.get(socket.id);
     if (!pair) return;
