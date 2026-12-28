@@ -67,6 +67,7 @@ const lastMessageTime = new Map(); // socketId -> timestamp (anti-spam)
 const blockedIds = new Map();  // socketId -> Set of blocked partnerIds
 const reportedCounts = new Map(); // ip -> count (lightweight moderation)
 const violationRecords = new Map(); // key (ip:<ip> or uid:<uid>) -> { strikes, banTier, blockedUntil }
+const vibeScores = new Map(); // key (ip:<ip> or uid:<uid>) -> number (0..100, default 50, hidden Good Vibe Score)
 
 const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😮', '😢', '😡', '👍']);
 // Convert Bengali digits (০-৯) & full-width digits to ASCII digits (0-9)
@@ -201,6 +202,7 @@ function recordViolation(socket, reason) {
   if (strikes === 0) {
     const nextRec = { strikes: 1, banTier: 0, blockedUntil: 0 };
     for (const key of keys) violationRecords.set(key, { ...nextRec });
+    adjustVibeScore(socket, -12);
     return { action: 'warn', reason };
   }
 
@@ -210,6 +212,7 @@ function recordViolation(socket, reason) {
   const blockedUntil = now + durationMinutes * 60 * 1000;
   const nextRec = { strikes: strikes + 1, banTier: nextTier, blockedUntil };
   for (const key of keys) violationRecords.set(key, { ...nextRec });
+  adjustVibeScore(socket, -25);
 
   return {
     action: 'ban',
@@ -217,6 +220,34 @@ function recordViolation(socket, reason) {
     durationMinutes,
     remainingMs: durationMinutes * 60 * 1000
   };
+}
+
+function getVibeScore(socket) {
+  let minScore = 50;
+  let hasRecord = false;
+  for (const key of getViolationKeys(socket)) {
+    if (vibeScores.has(key)) {
+      const val = vibeScores.get(key);
+      minScore = hasRecord ? Math.min(minScore, val) : val;
+      hasRecord = true;
+    }
+  }
+  return minScore;
+}
+
+function adjustVibeScore(socket, delta) {
+  if (!socket || !delta) return;
+  for (const key of getViolationKeys(socket)) {
+    const cur = vibeScores.has(key) ? vibeScores.get(key) : 50;
+    const next = Math.max(0, Math.min(100, cur + delta));
+    vibeScores.set(key, next);
+  }
+}
+
+function getVibeTier(score) {
+  if (score >= 65) return 2; // High Vibe
+  if (score >= 30) return 1; // Neutral Vibe
+  return 0;                  // Low Vibe / Troll
 }
 
 function getClientIp(socket) {
@@ -275,9 +306,13 @@ function tryMatch(socket) {
 
   const mySkipped = recentSkips.get(socket.id) || new Set();
   const myBlocked = blockedIds.get(socket.id) || new Set();
+  const myVibe = getVibeScore(socket);
+  const myTier = getVibeTier(myVibe);
 
-  // Look for a compatible waiting stranger
-  let matchIdx = -1;
+  // Evaluate all compatible waiting strangers and pick the closest Vibe Karma match
+  // (High-vibe users pair with high-vibe users; trolls pair with trolls)
+  let bestIdx = -1;
+  let bestCost = Infinity;
   for (let i = 0; i < waitingQueue.length; i++) {
     const candidateId = waitingQueue[i];
     if (candidateId === socket.id) continue;
@@ -290,21 +325,31 @@ function tryMatch(socket) {
     const candSkipped = recentSkips.get(candidateId) || new Set();
     const candBlocked = blockedIds.get(candidateId) || new Set();
     if (myBlocked.has(candidateId) || candBlocked.has(socket.id)) continue;
-    // Prefer not immediately re-matching someone just skipped
-    if ((mySkipped.has(candidateId) || candSkipped.has(socket.id)) && waitingQueue.length > 1) {
+
+    const isRecentlySkipped = mySkipped.has(candidateId) || candSkipped.has(socket.id);
+    if (isRecentlySkipped && waitingQueue.length > 1) {
       continue;
     }
-    matchIdx = i;
-    break;
+
+    const candVibe = getVibeScore(candidate);
+    const candTier = getVibeTier(candVibe);
+    const tierDist = Math.abs(myTier - candTier);
+    const scoreDist = Math.abs(myVibe - candVibe);
+    const cost = tierDist * 200 + scoreDist + (isRecentlySkipped ? 500 : 0);
+
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestIdx = i;
+    }
   }
 
-  if (matchIdx === -1) {
+  if (bestIdx === -1) {
     waitingQueue.push(socket.id);
     socket.emit('waiting');
     return;
   }
 
-  const partnerId = waitingQueue.splice(matchIdx, 1)[0];
+  const partnerId = waitingQueue.splice(bestIdx, 1)[0];
   const partner = io.sockets.sockets.get(partnerId);
   if (!partner) {
     waitingQueue.push(socket.id);
@@ -318,7 +363,14 @@ function tryMatch(socket) {
 
   activePairs.set(socket.id, { roomId, partnerId });
   activePairs.set(partnerId, { roomId, partnerId: socket.id });
-  roomStats.set(roomId, { msgCount: 0, unlocked: false, saveRequests: new Set() });
+  roomStats.set(roomId, {
+    msgCount: 0,
+    unlocked: false,
+    startedAt: Date.now(),
+    cleanBonus: new Map(),
+    vibeAwarded: false,
+    saveRequests: new Set()
+  });
 
   const myMeta = userMeta.get(socket.id) || {};
   const partnerMeta = userMeta.get(partnerId) || {};
@@ -531,7 +583,14 @@ io.on('connection', (socket) => {
 
     activePairs.set(socket.id, { roomId, partnerId: fromSocket.id });
     activePairs.set(fromSocket.id, { roomId, partnerId: socket.id });
-    roomStats.set(roomId, { msgCount: 0, unlocked: false, saveRequests: new Set() });
+    roomStats.set(roomId, {
+      msgCount: 0,
+      unlocked: false,
+      startedAt: Date.now(),
+      cleanBonus: new Map(),
+      vibeAwarded: false,
+      saveRequests: new Set()
+    });
 
     const myMeta = userMeta.get(socket.id) || {};
     const fromMeta = userMeta.get(fromSocket.id) || {};
@@ -568,6 +627,8 @@ io.on('connection', (socket) => {
       const partnerMeta = userMeta.get(pair.partnerId) || {};
       registerWatcher(myUid, partnerUid);
       registerWatcher(partnerUid, myUid);
+      adjustVibeScore(socket, 6);
+      adjustVibeScore(partner, 6);
       const savedAt = Date.now();
       socket.emit('contact_saved', {
         partnerUid,
@@ -627,6 +688,10 @@ io.on('connection', (socket) => {
     }
     const pair = activePairs.get(socket.id);
     if (pair) {
+      const stats = roomStats.get(pair.roomId);
+      if (stats && Date.now() - (stats.startedAt || 0) < 10000 && stats.msgCount < 2) {
+        adjustVibeScore(socket, -1); // Rapidly skipping within 10s
+      }
       markRecentSkip(socket.id, pair.partnerId);
       leaveCurrentPair(socket, 'partner_skipped');
     }
@@ -689,6 +754,7 @@ io.on('connection', (socket) => {
     const now = Date.now();
     const prev = lastMessageTime.get(socket.id) || 0;
     if (now - prev < 250) {
+      adjustVibeScore(socket, -2);
       socket.emit('message_blocked', { reason: 'too_fast' });
       return;
     }
@@ -733,10 +799,23 @@ io.on('connection', (socket) => {
       socket.emit('chat_warning', { reason: firstStrikeWarningReason });
     }
 
-    // Track message count in this room to unlock contact/conversation save at 10 messages
+    // Track message count in this room to unlock contact/conversation save at 10 messages & reward Good Vibe
     const stats = roomStats.get(pair.roomId);
     if (stats) {
       stats.msgCount += 1;
+      if (check.ok) {
+        const prevClean = (stats.cleanBonus && stats.cleanBonus.get(socket.id)) || 0;
+        if (prevClean < 25 && stats.cleanBonus) {
+          const nextClean = prevClean + 1;
+          stats.cleanBonus.set(socket.id, nextClean);
+          if (nextClean % 5 === 0) adjustVibeScore(socket, 1);
+        }
+      }
+      if (!stats.vibeAwarded && (stats.msgCount >= 10 || (now - (stats.startedAt || now) >= 120000 && stats.msgCount >= 4))) {
+        stats.vibeAwarded = true;
+        adjustVibeScore(socket, 4);
+        if (partner) adjustVibeScore(partner, 4);
+      }
       if (stats.msgCount >= 10 && !stats.unlocked) {
         stats.unlocked = true;
         socket.emit('save_unlocked', { count: stats.msgCount });
@@ -752,6 +831,7 @@ io.on('connection', (socket) => {
     if (partner) {
       const pip = getClientIp(partner);
       reportedCounts.set(pip, (reportedCounts.get(pip) || 0) + 1);
+      adjustVibeScore(partner, -15);
     }
     if (!blockedIds.has(socket.id)) blockedIds.set(socket.id, new Set());
     blockedIds.get(socket.id).add(pair.partnerId);
@@ -796,6 +876,9 @@ app.use((err, _req, res, _next) => {
 setInterval(() => {
   if (reportedCounts.size > 5000) {
     reportedCounts.clear();
+  }
+  if (vibeScores.size > 10000) {
+    vibeScores.clear();
   }
   const now = Date.now();
   for (const [k, rec] of violationRecords.entries()) {
