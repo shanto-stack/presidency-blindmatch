@@ -658,7 +658,7 @@ io.on('connection', (socket) => {
     const pair = activePairs.get(socket.id);
     if (!pair) return;
     const theme = payload && payload.theme;
-    const allowed = new Set(['midnight', 'messenger', 'instagram', 'ocean', 'aurora', 'cherry']);
+    const allowed = new Set(['midnight', 'love', 'dusk', 'ocean', 'aurora', 'rose']);
     if (!allowed.has(theme)) return;
     socket.emit('theme_changed', { theme, who: 'me' });
     const partner = io.sockets.sockets.get(pair.partnerId);
