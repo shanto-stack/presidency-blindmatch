@@ -285,11 +285,11 @@
   const themeGrid = document.getElementById('themeGrid');
   const THEME_NAMES = {
     midnight: 'Midnight Gold',
-    messenger: 'Messenger Love',
-    instagram: 'Instagram Dusk',
-    ocean: 'Ocean Breeze',
-    aurora: 'Aurora Mint',
-    cherry: 'Velvet Rose'
+    love: 'Love',
+    dusk: 'Twilight Dusk',
+    ocean: 'Deep Ocean',
+    aurora: 'Aurora',
+    rose: 'Velvet Rose'
   };
   let currentTheme = localStorage.getItem('pbm_chat_theme') || 'midnight';
   if (!THEME_NAMES[currentTheme]) currentTheme = 'midnight';
