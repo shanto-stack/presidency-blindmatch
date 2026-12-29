@@ -5,7 +5,14 @@
     myUserId = 'u_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     localStorage.setItem('pbm_uid', myUserId);
   }
-  const socket = io({
+  const isNativeApp = Boolean(
+    window.Capacitor &&
+    typeof window.Capacitor.isNativePlatform === 'function' &&
+    window.Capacitor.isNativePlatform()
+  );
+  const SOCKET_SERVER_URL = isNativeApp ? 'https://presidency-blindmatch.onrender.com' : undefined;
+
+  const socket = io(SOCKET_SERVER_URL, {
     auth: {
       userId: myUserId,
       visible: document.visibilityState === 'visible' && !document.hidden
@@ -121,10 +128,10 @@
       close: 'Close',
       shareInviteBtn: 'Invite a friend',
       shareCopied: 'Link copied! Share it with friends.',
-      installTitle: 'Get the Blindmatch App',
-      installSub: 'Tap Install to add on your device',
-      installBtn: 'Install',
-      installGuide: 'Tap browser menu (⋮ / Share) → "Install app" or "Add to Home Screen".',
+      installTitle: 'Get the Blindmatch APK',
+      installSub: 'Download standalone Android app',
+      installBtn: 'Download',
+      installGuide: 'Downloading Presidency-Blindmatch.apk...',
       langBtn: 'বাংলা'
     },
     bn: {
@@ -223,10 +230,10 @@
       close: 'বন্ধ',
       shareInviteBtn: 'বন্ধুদের ইনভাইট করো',
       shareCopied: 'লিংক কপি হয়েছে! এখন বন্ধুদের শেয়ার করো।',
-      installTitle: 'Blindmatch অ্যাপ ইনস্টল করো',
-      installSub: '১ ক্লিকেই ফোনে বা পিসিতে ইনস্টল হবে',
-      installBtn: 'ইনস্টল',
-      installGuide: 'ব্রাউজার মেনু (⋮ / Share) থেকে "Install app" বা "Add to Home Screen"-এ ট্যাপ করো।',
+      installTitle: 'Blindmatch অ্যাপ (APK) ডাউনলোড করো',
+      installSub: 'আলাদা অ্যান্ড্রয়েড অ্যাপ হিসেবে চালাও',
+      installBtn: 'ডাউনলোড',
+      installGuide: 'Presidency-Blindmatch.apk ডাউনলোড শুরু হচ্ছে...',
       langBtn: 'EN'
     }
   };
@@ -1395,7 +1402,7 @@
   let installAutoHideTimer = null;
 
   function isStandaloneApp() {
-    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    return isNativeApp || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
 
   function hideInstallPromo() {
@@ -1436,22 +1443,19 @@
     });
   }
   if (installPromoBtn) {
-    installPromoBtn.addEventListener('click', async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        try {
-          await deferredInstallPrompt.userChoice;
-        } catch (_) {}
-        deferredInstallPrompt = null;
-        hideInstallPromo();
-      } else {
-        hideInstallPromo();
-        if (onlineAlertToast) {
-          onlineAlertToast.textContent = t('installGuide');
-          onlineAlertToast.classList.remove('hidden');
-          clearTimeout(alertToastTimer);
-          alertToastTimer = setTimeout(() => onlineAlertToast.classList.add('hidden'), 4800);
-        }
+    installPromoBtn.addEventListener('click', () => {
+      hideInstallPromo();
+      const a = document.createElement('a');
+      a.href = '/download/app.apk';
+      a.download = 'Presidency-Blindmatch.apk';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (onlineAlertToast) {
+        onlineAlertToast.textContent = t('installGuide');
+        onlineAlertToast.classList.remove('hidden');
+        clearTimeout(alertToastTimer);
+        alertToastTimer = setTimeout(() => onlineAlertToast.classList.add('hidden'), 4200);
       }
     });
   }
