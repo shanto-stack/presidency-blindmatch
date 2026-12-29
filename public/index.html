@@ -477,6 +477,17 @@
   <!-- Live Online Alert Toast (visible anywhere in the app) -->
   <div id="onlineAlertToast" class="online-alert-toast hidden" role="alert"></div>
 
+  <!-- Slide-in App Install Promo (auto-hides after a few seconds) -->
+  <aside id="installPromo" class="install-promo hidden" aria-label="Install app">
+    <img class="install-promo-icon" src="/icon-192.png?v=3" alt="" width="40" height="40" />
+    <div class="install-promo-body">
+      <div class="install-promo-title" data-i18n="installTitle">Get the Blindmatch App</div>
+      <div class="install-promo-sub" data-i18n="installSub">Install for instant 1-tap access</div>
+    </div>
+    <button id="installPromoBtn" class="install-promo-btn" type="button" data-i18n="installBtn">Install</button>
+    <button id="installPromoClose" class="install-promo-close" type="button" aria-label="Close">×</button>
+  </aside>
+
   <!-- Report Confirmation Modal -->
   <div id="reportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box">

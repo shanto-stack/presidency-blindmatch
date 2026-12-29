@@ -121,6 +121,10 @@
       close: 'Close',
       shareInviteBtn: 'Invite a friend',
       shareCopied: 'Link copied! Share it with friends.',
+      installTitle: 'Get the Blindmatch App',
+      installSub: 'Tap Install to add on your device',
+      installBtn: 'Install',
+      installGuide: 'Tap browser menu (⋮ / Share) → "Install app" or "Add to Home Screen".',
       langBtn: 'বাংলা'
     },
     bn: {
@@ -219,6 +223,10 @@
       close: 'বন্ধ',
       shareInviteBtn: 'বন্ধুদের ইনভাইট করো',
       shareCopied: 'লিংক কপি হয়েছে! এখন বন্ধুদের শেয়ার করো।',
+      installTitle: 'Blindmatch অ্যাপ ইনস্টল করো',
+      installSub: '১ ক্লিকেই ফোনে বা পিসিতে ইনস্টল হবে',
+      installBtn: 'ইনস্টল',
+      installGuide: 'ব্রাউজার মেনু (⋮ / Share) থেকে "Install app" বা "Add to Home Screen"-এ ট্যাপ করো।',
       langBtn: 'EN'
     }
   };
@@ -1378,4 +1386,75 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
+
+  // Slide-in App Install Promo (appears briefly after splash, auto-hides after 3s)
+  const installPromo = document.getElementById('installPromo');
+  const installPromoBtn = document.getElementById('installPromoBtn');
+  const installPromoClose = document.getElementById('installPromoClose');
+  let deferredInstallPrompt = null;
+  let installAutoHideTimer = null;
+
+  function isStandaloneApp() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
+  function hideInstallPromo() {
+    if (!installPromo) return;
+    clearTimeout(installAutoHideTimer);
+    installPromo.classList.remove('show');
+    setTimeout(() => installPromo.classList.add('hidden'), 380);
+  }
+
+  function showInstallPromoBriefly() {
+    if (!installPromo || isStandaloneApp() || sessionStorage.getItem('pbm_install_shown')) return;
+    sessionStorage.setItem('pbm_install_shown', '1');
+    installPromo.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => installPromo.classList.add('show'));
+    });
+    installAutoHideTimer = setTimeout(hideInstallPromo, 3200);
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    hideInstallPromo();
+  });
+
+  if (installPromo) {
+    installPromo.addEventListener('mouseenter', () => clearTimeout(installAutoHideTimer));
+    installPromo.addEventListener('touchstart', () => clearTimeout(installAutoHideTimer), { passive: true });
+  }
+  if (installPromoClose) {
+    installPromoClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideInstallPromo();
+    });
+  }
+  if (installPromoBtn) {
+    installPromoBtn.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        try {
+          await deferredInstallPrompt.userChoice;
+        } catch (_) {}
+        deferredInstallPrompt = null;
+        hideInstallPromo();
+      } else {
+        hideInstallPromo();
+        if (onlineAlertToast) {
+          onlineAlertToast.textContent = t('installGuide');
+          onlineAlertToast.classList.remove('hidden');
+          clearTimeout(alertToastTimer);
+          alertToastTimer = setTimeout(() => onlineAlertToast.classList.add('hidden'), 4800);
+        }
+      }
+    });
+  }
+
+  setTimeout(showInstallPromoBriefly, 2750);
 })();
