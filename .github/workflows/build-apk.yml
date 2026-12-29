@@ -66,6 +66,7 @@ jobs:
 
       - name: Set App Icon & Clean Permissions
         run: |
+          sudo apt-get update && sudo apt-get install -y python3-pil
           python3 - << 'PY'
           from PIL import Image
           import os, glob
