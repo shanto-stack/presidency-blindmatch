@@ -1,0 +1,130 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare Capacitor project
+        run: |
+          mkdir -p mobile-app/www
+          cp -r public/* mobile-app/www/
+          rm -f mobile-app/www/sw.js mobile-app/www/google*.html
+
+          cat > mobile-app/package.json << 'EOF'
+          {
+            "name": "presidency-blindmatch-mobile",
+            "version": "1.0.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/core": "^6.1.2",
+              "@capacitor/android": "^6.1.2"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^6.1.2"
+            }
+          }
+          EOF
+
+          cat > mobile-app/capacitor.config.json << 'EOF'
+          {
+            "appId": "com.presidency.blindmatch",
+            "appName": "Presidency Blindmatch",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+
+          cd mobile-app
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Set App Icon & Clean Permissions
+        run: |
+          python3 - << 'PY'
+          from PIL import Image
+          import os, glob
+
+          src = Image.open('public/icon-512.png').convert('RGBA')
+          sizes = {
+            'mipmap-mdpi': 48,
+            'mipmap-hdpi': 72,
+            'mipmap-xhdpi': 96,
+            'mipmap-xxhdpi': 144,
+            'mipmap-xxxhdpi': 192
+          }
+          base = 'mobile-app/android/app/src/main/res'
+          for folder, sz in sizes.items():
+            d = os.path.join(base, folder)
+            os.makedirs(d, exist_ok=True)
+            resized = src.resize((sz, sz), Image.LANCZOS)
+            for name in ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']:
+              resized.save(os.path.join(d, name), 'PNG')
+          PY
+
+      - name: Build & Sign Release APK
+        run: |
+          cd mobile-app/android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          APK_UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          APK_ALIGNED="app/build/outputs/apk/release/app-aligned.apk"
+          APK_SIGNED="app/build/outputs/apk/release/Presidency-Blindmatch.apk"
+
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias blindmatch \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass blindmatch123 -keypass blindmatch123 \
+            -dname "CN=Presidency Blindmatch, OU=Mobile, O=Presidency Blindmatch, L=Dhaka, C=BD"
+
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$APK_UNSIGNED" "$APK_ALIGNED"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release.keystore \
+            --ks-pass pass:blindmatch123 \
+            --key-pass pass:blindmatch123 \
+            --ks-key-alias blindmatch \
+            --out "$APK_SIGNED" \
+            "$APK_ALIGNED"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Presidency-Blindmatch-APK
+          path: mobile-app/android/app/build/outputs/apk/release/Presidency-Blindmatch.apk
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Presidency Blindmatch v1.0.0
+          body: Standalone Android APK for Presidency Blindmatch (no browser/URL bar, connects directly to live chat).
+          files: mobile-app/android/app/build/outputs/apk/release/Presidency-Blindmatch.apk
+          overwrite_files: true
