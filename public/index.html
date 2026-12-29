@@ -500,7 +500,16 @@
     </div>
   </div>
 
-  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    setTimeout(function () {
+      var s = document.getElementById('splashScreen');
+      if (s && !s.classList.contains('fade-out')) {
+        s.classList.add('fade-out');
+        setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 520);
+      }
+    }, 2500);
+  </script>
+  <script src="socket.io.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
