@@ -9,7 +9,15 @@ const io = new Server(server, {
   maxHttpBufferSize: 16 * 1024, // 16 KB max packet — text-only lightweight limit
   pingInterval: 20000,
   pingTimeout: 20000,
-  cors: { origin: false }
+  cors: {
+    origin: [
+      'https://presidency-blindmatch.onrender.com',
+      'https://localhost',
+      'http://localhost',
+      'capacitor://localhost'
+    ],
+    methods: ['GET', 'POST']
+  }
 });
 
 // Basic security headers
@@ -40,6 +48,10 @@ app.get('/sitemap.xml', (req, res) => {
     <priority>1.0</priority>
   </url>
 </urlset>`);
+});
+
+app.get('/download/app.apk', (_req, res) => {
+  res.redirect(302, 'https://github.com/shanto-stack/presidency-blindmatch/releases/download/v1.0.0/Presidency-Blindmatch.apk');
 });
 
 app.get('/health', (_req, res) => {
